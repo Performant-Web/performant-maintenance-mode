@@ -10,6 +10,7 @@ namespace Performant\MaintenanceMode\Tests;
 use Performant\MaintenanceMode\Admin\SettingsScreen;
 use Performant\MaintenanceMode\Mode;
 use Performant\MaintenanceMode\Settings;
+use Performant\MaintenanceMode\VisitorCheck;
 use WPDieException;
 use WP_UnitTestCase;
 
@@ -151,5 +152,47 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		SettingsScreen::add_menu();
 
 		$this->assertEmpty( $submenu['options-general.php'] ?? array() );
+	}
+
+	public function test_what_visitors_see_sits_after_the_switch_and_before_the_fields() {
+		$html = $this->screen();
+		$at   = strpos( $html, 'What visitors see' );
+
+		$this->assertNotFalse( $at );
+		$this->assertGreaterThan( strpos( $html, 'perfmaint-mode-form' ), $at );
+		$this->assertLessThan( strpos( $html, 'perfmaint-page-form' ), $at );
+		$this->assertStringContainsString( 'Check what visitors see', $html );
+		$this->assertStringContainsString( 'Not checked yet.', $html );
+		$this->assertMatchesRegularExpression( '/class="perfmaint-result[^"]*" role="status"/', $html );
+	}
+
+	public function test_shows_the_stored_result_with_the_cache_to_clear() {
+		update_option(
+			VisitorCheck::OPTION,
+			array(
+				'result'     => VisitorCheck::SITE_SHOWING,
+				'mode'       => Mode::MAINTENANCE,
+				'status'     => 200,
+				'caches'     => array( 'WP Rocket' ),
+				'checked_at' => time() - 300,
+			),
+			false
+		);
+		$html = $this->screen();
+
+		$this->assertStringContainsString( 'Visitors still see your site, not this page.', $html );
+		$this->assertStringContainsString( 'Clear the cache in WP Rocket', $html );
+		$this->assertStringContainsString( 'Checked 5 minutes ago.', $html );
+		$this->assertStringNotContainsString( 'Not checked yet.', $html );
+		$this->assertStringContainsString( 'notice-warning', $html );
+	}
+
+	public function test_a_stored_result_keeps_rendering_within_five_queries() {
+		global $wpdb;
+		update_option( VisitorCheck::OPTION, VisitorCheck::classify( Mode::LIVE, new \WP_Error( 'x', 'y' ), array() ), false );
+		wp_roles();
+		$before = $wpdb->num_queries;
+		$this->screen();
+		$this->assertLessThanOrEqual( 5, $wpdb->num_queries - $before );
 	}
 }

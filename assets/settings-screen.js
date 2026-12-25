@@ -57,6 +57,57 @@
 		return $1( '[data-field="' + key + '"]', form );
 	}
 
+	const kinds = { working: 'success', could_not_check: 'error' };
+
+	// Fill the result box; text is set with textContent, never as HTML.
+	function showResult( box, notice, title, help, checkedAt ) {
+		box.className = 'perfmaint-result' + ( notice ? ' notice inline notice-' + notice : '' );
+		box.textContent = '';
+		const lines = [ [ title, true ], [ help, false ], [ checkedAt, false ] ];
+		lines.forEach( ( [ text, strong ] ) => {
+			if ( ! text ) {
+				return;
+			}
+			const p = document.createElement( 'p' );
+			if ( strong ) {
+				const b = document.createElement( 'strong' );
+				b.textContent = text;
+				p.appendChild( b );
+			} else {
+				p.textContent = text;
+			}
+			box.appendChild( p );
+		} );
+	}
+
+	const handByHand = () => __( 'Your change is saved. To check by hand, open your site in a private browser window.', 'performant-maintenance-mode' );
+
+	// Ask POST /check and show the answer; a switch is never slowed by it because it runs after the save.
+	async function runCheck() {
+		const box = $1( '.perfmaint-result' );
+		const button = $1( '#perfmaint-check-button' );
+		const spinner = $1( '#perfmaint-check .spinner' );
+		if ( ! box || button.disabled ) {
+			return;
+		}
+		button.disabled = true;
+		spinner.classList.add( 'is-active' );
+		showResult( box, '', __( 'Checking your home page as a signed-out visitor…', 'performant-maintenance-mode' ) );
+		try {
+			const result = await apiFetch( post( '/check', {} ) );
+			const notice = kinds[ result.result ] || 'warning';
+			showResult( box, notice, result.message.title, result.message.help, __( 'Checked just now.', 'performant-maintenance-mode' ) );
+		} catch ( error ) {
+			if ( error && ( error.data && ( error.data.status === 401 || error.data.status === 403 ) || /^rest_forbidden/.test( error.code || '' ) ) ) {
+				showResult( box, 'error', __( "Couldn't check: you no longer have permission.", 'performant-maintenance-mode' ) );
+			} else {
+				showResult( box, 'error', __( "Couldn't check what visitors see: the request failed.", 'performant-maintenance-mode' ), handByHand() );
+			}
+		}
+		button.disabled = false;
+		spinner.classList.remove( 'is-active' );
+	}
+
 	function init() {
 		const modeForm = $1( '#perfmaint-mode-form' );
 		const pageForm = $1( '#perfmaint-page-form' );
@@ -68,8 +119,12 @@
 		modeForm.addEventListener( 'submit', ( event ) => {
 			event.preventDefault();
 			const mode = $1( 'input[name="perfmaint_mode"]:checked', modeForm ).value;
-			send( modeForm, post( '/mode', { mode } ), reloadPreview );
+			send( modeForm, post( '/mode', { mode } ), () => {
+				reloadPreview();
+				runCheck();
+			} );
 		} );
+		$1( '#perfmaint-check-button' ).addEventListener( 'click', runCheck );
 
 		$( '.perfmaint-colour', pageForm ).wpColorPicker();
 

@@ -4,3 +4,4 @@
 .perfmaint .perfmaint-thumb img { max-width: 60px; height: auto; vertical-align: middle; }
 .perfmaint [aria-invalid="true"] { border-color: #d63638; }
 @media (max-width: 960px) { .perfmaint-columns { grid-template-columns: 1fr; } }
+.perfmaint .perfmaint-result { margin: 8px 0; padding: 4px 12px; }

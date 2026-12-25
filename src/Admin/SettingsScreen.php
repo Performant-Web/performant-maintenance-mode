@@ -11,6 +11,7 @@ use Performant\MaintenanceMode\Bypass;
 use Performant\MaintenanceMode\Mode;
 use Performant\MaintenanceMode\Page;
 use Performant\MaintenanceMode\Settings;
+use Performant\MaintenanceMode\VisitorCheck;
 
 /**
  * Draws the screen's markup; assets/settings-screen.js saves through the REST routes.
@@ -112,6 +113,7 @@ final class SettingsScreen {
 		echo '<noscript><div class="notice notice-error"><p>' . esc_html__( 'This screen needs JavaScript.', 'performant-maintenance-mode' ) . '</p></div></noscript>';
 		self::notices();
 		self::switch_section();
+		self::check_section();
 		echo '<div class="perfmaint-columns"><div>';
 		self::page_section( $settings );
 		echo '</div>';
@@ -150,6 +152,43 @@ final class SettingsScreen {
 		echo '</fieldset>';
 		self::save_button( __( 'Save mode', 'performant-maintenance-mode' ), 'mode' );
 		echo '</form>';
+	}
+
+	/**
+	 * What visitors see: the last result and the check button. The script fills the box after a check.
+	 */
+	private static function check_section(): void {
+		$last  = VisitorCheck::last();
+		$class = 'perfmaint-result';
+		$inner = '<p>' . esc_html__( 'Not checked yet.', 'performant-maintenance-mode' ) . '</p>';
+
+		if ( $last ) {
+			$message = VisitorCheck::message( $last );
+			$class  .= ' notice inline notice-' . self::notice_type( (string) ( $last['result'] ?? '' ) );
+			$inner   = '<p><strong>' . esc_html( $message['title'] ) . '</strong></p>';
+			if ( '' !== $message['help'] ) {
+				$inner .= '<p>' . esc_html( $message['help'] ) . '</p>';
+			}
+			/* translators: %s: how long ago, like "5 minutes". */
+			$inner .= '<p class="description">' . esc_html( sprintf( __( 'Checked %s ago.', 'performant-maintenance-mode' ), human_time_diff( (int) ( $last['checked_at'] ?? time() ) ) ) ) . '</p>';
+		}
+
+		echo '<div id="perfmaint-check"><h2>' . esc_html__( 'What visitors see', 'performant-maintenance-mode' ) . '</h2>';
+		echo '<div class="' . esc_attr( $class ) . '" role="status" aria-live="polite">' . $inner . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built above from escaped parts.
+		echo '<p><button type="button" class="button" id="perfmaint-check-button">' . esc_html__( 'Check what visitors see', 'performant-maintenance-mode' ) . '</button><span class="spinner"></span></p></div>';
+	}
+
+	/**
+	 * The notice colour for a result.
+	 *
+	 * @param string $result One of the VisitorCheck results.
+	 * @return string
+	 */
+	private static function notice_type( string $result ): string {
+		if ( VisitorCheck::WORKING === $result ) {
+			return 'success';
+		}
+		return VisitorCheck::COULD_NOT_CHECK === $result ? 'error' : 'warning';
 	}
 
 	/**

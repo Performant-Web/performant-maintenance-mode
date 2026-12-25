@@ -92,4 +92,56 @@ final class VisitorCheck {
 		}
 		return $out;
 	}
+
+	/**
+	 * The words for a result, shared by the screen's PHP and script (SPEC F5). Plain text; the caller escapes it.
+	 *
+	 * @param array<string, mixed> $result A stored or fresh result.
+	 * @return array{title: string, help: string}
+	 */
+	public static function message( array $result ): array {
+		$kind   = (string) ( $result['result'] ?? self::COULD_NOT_CHECK );
+		$status = (int) ( $result['status'] ?? 0 );
+		$caches = array_values( array_filter( (array) ( $result['caches'] ?? array() ), 'is_string' ) );
+
+		if ( self::WORKING === $kind ) {
+			$live = Mode::LIVE === ( $result['mode'] ?? '' );
+			return array(
+				/* translators: %d: HTTP status code. */
+				'title' => sprintf( $live ? __( 'Visitors see your site (status %d).', 'performant-maintenance-mode' ) : __( 'Visitors get this page (status %d).', 'performant-maintenance-mode' ), $status ),
+				'help'  => '',
+			);
+		}
+		if ( self::SITE_SHOWING === $kind ) {
+			return array(
+				'title' => __( 'Visitors still see your site, not this page. A page cache is keeping the old copy.', 'performant-maintenance-mode' ),
+				'help'  => self::cache_help( $caches ),
+			);
+		}
+		if ( self::PAGE_SHOWING === $kind ) {
+			return array(
+				'title' => __( 'Your site is live, but visitors still get this page. A page cache is keeping it.', 'performant-maintenance-mode' ),
+				'help'  => self::cache_help( $caches ),
+			);
+		}
+		return array(
+			/* translators: %s: why the check failed. */
+			'title' => sprintf( __( "Couldn't check what visitors see: %s.", 'performant-maintenance-mode' ), (string) ( $result['cause'] ?? '' ) ),
+			'help'  => __( 'Your change is saved. To check by hand, open your site in a private browser window.', 'performant-maintenance-mode' ),
+		);
+	}
+
+	/**
+	 * How to clear the cache, naming the active ones when known.
+	 *
+	 * @param string[] $caches Cache names.
+	 * @return string
+	 */
+	private static function cache_help( array $caches ): string {
+		if ( $caches ) {
+			/* translators: %s: cache plugin names, comma separated. */
+			return sprintf( __( 'Clear the cache in %s, then check again.', 'performant-maintenance-mode' ), implode( ', ', $caches ) );
+		}
+		return __( "Your host's cache may be keeping it. Clear it in your hosting control panel, or wait a few minutes, then check again.", 'performant-maintenance-mode' );
+	}
 }
