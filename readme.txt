@@ -32,3 +32,4 @@ Yes, with WP-CLI: `wp performant-maintenance on` (add `--mode=coming-soon` for t
 * Settings → Maintenance Mode: the switch, the page's fields with a preview, who gets through (roles, private link, open paths) and "keep data".
 * Settings → Maintenance Mode: "What visitors see" checks your home page as a signed-out visitor, by button and after each switch, and says in plain words whether the page, a cache or an error is what they get.
 * Activation keeps existing settings, deactivation turns the page off, and uninstall removes the data unless "keep data" is on.
+* Clears the page caches of WP Super Cache, W3 Total Cache, WP Rocket, LiteSpeed Cache and WP Fastest Cache, and an external object cache, after each switch and on deactivation (on every site of a network when it is network-deactivated).

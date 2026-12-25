@@ -118,6 +118,49 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( '', Settings::get()['heading'] );
 	}
 
+	public function test_network_deactivation_clears_the_caches_of_every_site_that_is_off() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs a multisite install (bin/check --gate runs the multisite suite).' );
+		}
+		$first  = get_current_blog_id();
+		$second = $this->factory()->blog->create();
+		// Current site A is live; site B is in maintenance and only B's cache should be cleared.
+		update_blog_option( $first, Settings::OPTION, array_merge( Settings::DEFAULTS, array( 'mode' => 'live' ) ) );
+		update_blog_option( $second, Settings::OPTION, array_merge( Settings::DEFAULTS, array( 'mode' => 'maintenance' ) ) );
+
+		wp_using_ext_object_cache( true );
+		try {
+			wp_cache_set( 'perfmaint_sentinel', 1 );
+			Lifecycle::on_deactivate( true );
+
+			$this->assertFalse( wp_cache_get( 'perfmaint_sentinel' ), 'Site B (in maintenance) was not purged.' );
+			$this->assertSame( $first, get_current_blog_id() );
+		} finally {
+			wp_using_ext_object_cache( false );
+		}
+	}
+
+	public function test_single_site_deactivation_on_a_network_only_looks_at_the_current_site() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs a multisite install (bin/check --gate runs the multisite suite).' );
+		}
+		$first  = get_current_blog_id();
+		$second = $this->factory()->blog->create();
+		update_blog_option( $first, Settings::OPTION, array_merge( Settings::DEFAULTS, array( 'mode' => 'live' ) ) );
+		update_blog_option( $second, Settings::OPTION, array_merge( Settings::DEFAULTS, array( 'mode' => 'maintenance' ) ) );
+
+		wp_using_ext_object_cache( true );
+		try {
+			wp_cache_set( 'perfmaint_sentinel', 1 );
+			Lifecycle::on_deactivate( false );
+
+			$this->assertSame( 1, wp_cache_get( 'perfmaint_sentinel' ), 'Live current site A should not be purged.' );
+			$this->assertSame( $first, get_current_blog_id() );
+		} finally {
+			wp_using_ext_object_cache( false );
+		}
+	}
+
 	public function test_network_uninstall_removes_the_options_on_every_site() {
 		if ( ! is_multisite() ) {
 			$this->markTestSkipped( 'Needs a multisite install (bin/check --full runs the multisite suite).' );

@@ -32,10 +32,19 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Deactivation hook. Page caches may hold our page, so clear them; while live none does, and flushing for nothing costs.
+	 * Deactivation hook. Page caches may hold our page, so clear them on each site that is off; a live site has none of our page, and flushing for nothing costs.
+	 *
+	 * @param bool $network_deactivating Whether the plugin was network-deactivated; then every site is checked, not only the current one.
 	 */
-	public static function on_deactivate(): void {
-		if ( Mode::current() !== 'live' ) {
+	public static function on_deactivate( bool $network_deactivating = false ): void {
+		self::each_site( $network_deactivating, array( self::class, 'purge_caches_if_off' ) );
+	}
+
+	/**
+	 * Clear the page caches of the current site, unless its mode is live.
+	 */
+	public static function purge_caches_if_off(): void {
+		if ( Mode::current() !== Mode::LIVE ) {
 			CachePurge::purge();
 		}
 	}
