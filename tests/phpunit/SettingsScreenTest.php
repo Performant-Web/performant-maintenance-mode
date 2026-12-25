@@ -1,0 +1,155 @@
+<?php
+/**
+ * Covers Settings → Maintenance Mode: the modes, notices, roles, the preview and what it loads (SPEC §9, flow 7, §10).
+ *
+ * @package Performant\MaintenanceMode
+ */
+
+namespace Performant\MaintenanceMode\Tests;
+
+use Performant\MaintenanceMode\Admin\SettingsScreen;
+use Performant\MaintenanceMode\Mode;
+use Performant\MaintenanceMode\Settings;
+use WPDieException;
+use WP_UnitTestCase;
+
+/**
+ * SettingsScreen.
+ */
+class SettingsScreenTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		delete_option( Settings::OPTION );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+	}
+
+	public function tear_down() {
+		unset( $_GET['_wpnonce'] );
+		delete_option( 'woocommerce_coming_soon' );
+		parent::tear_down();
+	}
+
+	private function screen(): string {
+		ob_start();
+		SettingsScreen::render();
+		return html_entity_decode( (string) ob_get_clean(), ENT_QUOTES );
+	}
+
+	private function overdue( int $hours ): void {
+		Mode::set( Mode::MAINTENANCE );
+		Settings::write_reserved( array( 'switched_on_at' => time() - $hours * HOUR_IN_SECONDS ) );
+	}
+
+	public function test_shows_the_three_modes_with_their_lines_and_the_current_one_checked() {
+		Mode::set( Mode::COMING_SOON );
+		$html = $this->screen();
+
+		$this->assertStringContainsString( 'Everyone sees your site.', $html );
+		$this->assertStringContainsString( 'status 503', $html );
+		$this->assertStringContainsString( 'status 200, and search engines are asked not to index it.', $html );
+		$this->assertMatchesRegularExpression( '/value="coming-soon" checked/', $html );
+		$this->assertDoesNotMatchRegularExpression( '/value="live" checked/', $html );
+	}
+
+	public function test_warns_after_48_hours_of_maintenance_and_not_at_47() {
+		$this->overdue( 48 );
+		$this->assertStringContainsString( 'Maintenance has been on for more than 48 hours.', $this->screen() );
+
+		$this->overdue( 47 );
+		$this->assertStringNotContainsString( 'Maintenance has been on for more than 48 hours.', $this->screen() );
+	}
+
+	public function test_woocommerce_notice_needs_woocommerce_and_its_option() {
+		update_option( 'woocommerce_coming_soon', 'yes' );
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->assertStringNotContainsString( "WooCommerce's Coming soon mode is also on", $this->screen() );
+			require_once __DIR__ . '/stubs/woocommerce.php';
+		}
+
+		$this->assertStringContainsString( "WooCommerce's Coming soon mode is also on", $this->screen() );
+		update_option( 'woocommerce_coming_soon', 'no' );
+		$this->assertStringNotContainsString( "WooCommerce's Coming soon mode is also on", $this->screen() );
+	}
+
+	public function test_the_administrator_role_is_checked_and_disabled() {
+		$this->assertMatchesRegularExpression( '/value="administrator" checked[^>]*disabled/', $this->screen() );
+	}
+
+	public function test_preview_prints_the_page_for_an_administrator_with_a_good_nonce() {
+		update_option( Settings::OPTION, array_merge( Settings::DEFAULTS, array( 'heading' => 'Back soon' ) ) );
+		$_GET['_wpnonce'] = wp_create_nonce( SettingsScreen::ACTION );
+
+		ob_start();
+		SettingsScreen::preview();
+		$html = (string) ob_get_clean();
+
+		$this->assertStringContainsString( '<h1>Back soon</h1>', $html );
+	}
+
+	public function test_preview_dies_with_403_for_an_editor_and_for_a_bad_nonce() {
+		$_GET['_wpnonce'] = 'bad';
+		$this->assert_preview_dies();
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$_GET['_wpnonce'] = wp_create_nonce( SettingsScreen::ACTION );
+		$this->assert_preview_dies();
+	}
+
+	private function assert_preview_dies(): void {
+		add_filter( 'wp_die_handler', array( $this, 'die_handler' ) );
+		$this->expected_status = null;
+		try {
+			SettingsScreen::preview();
+			$this->fail( 'The preview should have died.' );
+		} catch ( WPDieException $e ) {
+			$this->assertSame( 403, $this->expected_status );
+		} finally {
+			remove_filter( 'wp_die_handler', array( $this, 'die_handler' ) );
+		}
+	}
+
+	/**
+	 * Status the last wp_die() was called with.
+	 *
+	 * @var int|null
+	 */
+	private $expected_status = null;
+
+	public function die_handler() {
+		return function ( $message, $title, $args ) {
+			$this->expected_status = $args['response'] ?? null;
+			throw new WPDieException( 'died' );
+		};
+	}
+
+	public function test_rendering_runs_at_most_five_queries() {
+		global $wpdb;
+		wp_roles(); // Loaded by the admin anyway before the screen renders.
+		$before = $wpdb->num_queries;
+		$this->screen();
+		$this->assertLessThanOrEqual( 5, $wpdb->num_queries - $before );
+	}
+
+	public function test_assets_load_on_our_screen_only() {
+		SettingsScreen::add_menu();
+		SettingsScreen::enqueue( 'index.php' );
+		$this->assertFalse( wp_script_is( 'perfmaint-settings', 'enqueued' ) );
+		$this->assertFalse( wp_style_is( 'perfmaint-settings', 'enqueued' ) );
+
+		$this->assertNotSame( '', SettingsScreen::hook_suffix() );
+		SettingsScreen::enqueue( SettingsScreen::hook_suffix() );
+		$this->assertTrue( wp_script_is( 'perfmaint-settings', 'enqueued' ) );
+		$this->assertTrue( wp_style_is( 'perfmaint-settings', 'enqueued' ) );
+	}
+
+	public function test_an_editor_has_no_menu_entry() {
+		global $submenu, $menu;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$menu    = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		SettingsScreen::add_menu();
+
+		$this->assertEmpty( $submenu['options-general.php'] ?? array() );
+	}
+}

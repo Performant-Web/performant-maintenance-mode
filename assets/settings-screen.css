@@ -1,0 +1,6 @@
+.perfmaint-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.perfmaint-preview iframe { width: 100%; height: 480px; border: 1px solid #c3c4c7; background: #fff; }
+.perfmaint .submit .spinner { float: none; margin: 0 8px; }
+.perfmaint .perfmaint-thumb img { max-width: 60px; height: auto; vertical-align: middle; }
+.perfmaint [aria-invalid="true"] { border-color: #d63638; }
+@media (max-width: 960px) { .perfmaint-columns { grid-template-columns: 1fr; } }

@@ -18,4 +18,5 @@ Performant Maintenance Mode is in development and not yet released.
 = 0.1.0 =
 * In development.
 * The admin bar shows "Maintenance is on" (or "Coming soon is on") to people who can turn it off, only while the site is off.
+* Settings → Maintenance Mode: the switch, the page's fields with a preview, who gets through (roles, private link, open paths) and "keep data".
 * Activation keeps existing settings, deactivation turns the page off, and uninstall removes the data unless "keep data" is on.

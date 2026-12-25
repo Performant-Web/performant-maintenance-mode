@@ -5,7 +5,7 @@ import { submitLoginForm } from './login';
 // The org pain suite's main flow (QUALITY §3): log in and edit a page in the block editor. The PR that
 // adds the plugin's screen sets OUR_SCREEN to its path (Settings → Maintenance Mode, §9), and the flow opens it too.
 export const PLUGIN = 'performant-maintenance-mode/performant-maintenance-mode';
-export const OUR_SCREEN: string | null = null;
+export const OUR_SCREEN: string | null = '/wp-admin/options-general.php?page=performant-maintenance-mode';
 
 type Fixtures = { browser: Browser; page: Page; admin: Admin; editor: Editor; requestUtils: RequestUtils };
 
