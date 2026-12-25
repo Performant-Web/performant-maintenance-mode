@@ -52,6 +52,22 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( 'maintenance', Mode::current() );
 	}
 
+	public function test_activation_is_registered_once_and_only_through_lifecycle() {
+		global $wp_filter;
+
+		// The main file registers the activation hook; a second registration would be a second owner of activation.
+		$hook      = 'activate_' . plugin_basename( PERFMAINT_FILE );
+		$callbacks = array();
+		if ( isset( $wp_filter[ $hook ] ) ) {
+			foreach ( $wp_filter[ $hook ]->callbacks as $at_priority ) {
+				$callbacks = array_merge( $callbacks, array_values( $at_priority ) );
+			}
+		}
+
+		$this->assertCount( 1, $callbacks );
+		$this->assertSame( array( Lifecycle::class, 'on_activate' ), $callbacks[0]['function'] );
+	}
+
 	public function test_uninstall_removes_both_options_when_keep_data_is_off() {
 		Settings::update( array( 'heading' => 'Back soon' ) );
 		update_option( self::LAST_CHECK, array( 'ok' => true ), false );

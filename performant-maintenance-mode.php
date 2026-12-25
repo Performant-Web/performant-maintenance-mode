@@ -38,5 +38,4 @@ Performant\MaintenanceMode\Autoloader::register( __DIR__ . '/src' );
 register_activation_hook( __FILE__, array( Performant\MaintenanceMode\Lifecycle::class, 'on_activate' ) );
 
 add_action( 'plugins_loaded', array( Performant\MaintenanceMode\Plugin::class, 'boot' ) );
-register_activation_hook( __FILE__, array( Performant\MaintenanceMode\Plugin::class, 'activate' ) );
 register_deactivation_hook( __FILE__, array( Performant\MaintenanceMode\Lifecycle::class, 'on_deactivate' ) );
