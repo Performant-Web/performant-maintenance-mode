@@ -99,6 +99,16 @@ final class Settings {
 	}
 
 	/**
+	 * Save the reserved keys (mode and switched-on time). Only Mode calls this; update() never writes them.
+	 *
+	 * @param array<string, mixed> $values Keys 'mode' and 'switched_on_at'; anything else is ignored.
+	 */
+	public static function write_reserved( array $values ): void {
+		$state = array_intersect_key( $values, array_flip( self::RESERVED ) );
+		update_option( self::OPTION, array_merge( self::get(), $state ), true );
+	}
+
+	/**
 	 * Clean one value, or return the error for it.
 	 *
 	 * @param string $key   The setting's key.
