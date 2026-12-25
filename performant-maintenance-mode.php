@@ -39,3 +39,4 @@ register_activation_hook( __FILE__, array( Performant\MaintenanceMode\Lifecycle:
 
 add_action( 'plugins_loaded', array( Performant\MaintenanceMode\Plugin::class, 'boot' ) );
 register_activation_hook( __FILE__, array( Performant\MaintenanceMode\Plugin::class, 'activate' ) );
+register_deactivation_hook( __FILE__, array( Performant\MaintenanceMode\Lifecycle::class, 'on_deactivate' ) );

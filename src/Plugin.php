@@ -39,6 +39,7 @@ final class Plugin {
 
 		Gate::register();
 		AdminBar::register();
+		CachePurge::register();
 		OpenPaths::register();
 		Rest::register();
 		SettingsScreen::register();

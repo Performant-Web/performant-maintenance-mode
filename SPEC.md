@@ -187,13 +187,22 @@ Activation changes nothing for visitors. Deactivation: the site is live at once;
 
 ## 15. Open questions
 1. "The only one that shows what visitors get": install the four plugins above and look, before it goes in public copy. (The lead, before the readme.)
-2. The documented clear-cache function of each plugin in §11, and the version it arrived in. (The developer, in that issue; a cache without one is dropped from v0.1.)
 
 **Decided** (2026-12-17):
 1. **All free, no Pro version.** It's small, and free is the point.
 2. **Name:** Performant Maintenance Mode.
 3. **The admin-bar item.** Our rule is no admin-bar items. This is the one exception: only while visitors are locked out, only for people who can turn it off. Forgetting it's on is the expensive mistake.
 4. **503 is the default for maintenance**, 200 for coming soon.
+5. **Cache-clearing functions** (checked against each plugin's own source on wordpress.org SVN trunk, 2026-12-25; none dropped):
+
+| Cache | Function we call | Present only if | Arrived in |
+| --- | --- | --- | --- |
+| WP Super Cache 3.1.7 | `wp_cache_clear_cache()` (`wp-cache-phase2.php`) | `function_exists` | not stated |
+| W3 Total Cache 2.11.1 | `w3tc_flush_all()` (`w3-total-cache-api.php`, "Purges/Flushes everything") | `function_exists` | not stated |
+| WP Rocket (GitHub `develop`) | `rocket_clean_domain()` (`inc/functions/files.php`, "Remove all cache files for the domain") | `function_exists` | 1.0 (`@since 1.0`) |
+| LiteSpeed Cache 7.9.5 | action `litespeed_purge_all` (`src/api.cls.php`: `add_action( 'litespeed_purge_all', Purge::purge_all )`) | `defined( 'LSCWP_V' )` | not stated |
+| WP Fastest Cache 1.5.7 | `wpfc_clear_all_cache( $minified )` (`wpFastestCache.php`) | `function_exists` | not stated |
+| Object cache | `wp_cache_flush()` (WordPress core) | `wp_using_ext_object_cache()` | WordPress 2.0 |
 
 ## 16. Sources
 - WordPress.org plugin pages, API and reviews linked above, 2026-12-17.
