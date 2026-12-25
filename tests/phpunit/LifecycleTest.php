@@ -1,0 +1,137 @@
+<?php
+/**
+ * Covers activation, deactivation and uninstall: what is created, kept and removed (SPEC §14).
+ *
+ * @package Performant\MaintenanceMode
+ */
+
+namespace Performant\MaintenanceMode\Tests;
+
+use Performant\MaintenanceMode\Lifecycle;
+use Performant\MaintenanceMode\Mode;
+use Performant\MaintenanceMode\Settings;
+use WP_UnitTestCase;
+
+/**
+ * Lifecycle::activate(), Lifecycle::on_activate(), Lifecycle::uninstall() and Lifecycle::on_uninstall().
+ */
+class LifecycleTest extends WP_UnitTestCase {
+
+	private const LAST_CHECK = 'perfmaint_last_check';
+
+	public function set_up() {
+		parent::set_up();
+		delete_option( Settings::OPTION );
+		delete_option( self::LAST_CHECK );
+	}
+
+	public function test_activation_on_a_fresh_site_creates_the_settings_in_live_mode() {
+		$this->assertFalse( get_option( Settings::OPTION, false ) );
+
+		Lifecycle::activate();
+
+		$stored = get_option( Settings::OPTION );
+		$this->assertIsArray( $stored );
+		$this->assertSame( 'live', $stored['mode'] );
+		$this->assertSame( 'live', Mode::current() );
+	}
+
+	public function test_activation_over_existing_settings_changes_nothing() {
+		Settings::update( array( 'heading' => 'Back soon' ) );
+		Settings::write_reserved(
+			array(
+				'mode'           => 'maintenance',
+				'switched_on_at' => 1700000000,
+			)
+		);
+		$before = get_option( Settings::OPTION );
+
+		Lifecycle::activate();
+
+		$this->assertSame( $before, get_option( Settings::OPTION ) );
+		$this->assertSame( 'maintenance', Mode::current() );
+	}
+
+	public function test_uninstall_removes_both_options_when_keep_data_is_off() {
+		Settings::update( array( 'heading' => 'Back soon' ) );
+		update_option( self::LAST_CHECK, array( 'ok' => true ), false );
+
+		Lifecycle::uninstall();
+
+		$this->assertFalse( get_option( Settings::OPTION, false ) );
+		$this->assertFalse( get_option( self::LAST_CHECK, false ) );
+	}
+
+	public function test_uninstall_with_keep_data_keeps_the_settings_and_removes_the_last_check() {
+		Settings::update(
+			array(
+				'heading'   => 'Back soon',
+				'keep_data' => true,
+			)
+		);
+		update_option( self::LAST_CHECK, array( 'ok' => true ), false );
+
+		Lifecycle::uninstall();
+
+		$this->assertIsArray( get_option( Settings::OPTION ) );
+		$this->assertSame( 'Back soon', Settings::get()['heading'] );
+		$this->assertFalse( get_option( self::LAST_CHECK, false ) );
+	}
+
+	public function test_reactivation_keeps_the_mode_so_the_owner_gets_their_last_choice_back() {
+		Mode::set( 'coming-soon' );
+
+		// Deactivation has no hook: the stored mode is untouched while the plugin is off.
+		Lifecycle::activate();
+
+		$this->assertSame( 'coming-soon', Mode::current() );
+	}
+
+	public function test_on_activate_on_a_single_site_creates_the_settings() {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'Single-site case; the multisite run covers the network path.' );
+		}
+
+		Lifecycle::on_activate( false );
+
+		$this->assertSame( 'live', Settings::get()['mode'] );
+	}
+
+	public function test_network_activation_gives_each_site_its_own_settings() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs a multisite install (bin/check --full runs the multisite suite).' );
+		}
+		$first  = get_current_blog_id();
+		$second = $this->factory()->blog->create();
+		delete_blog_option( $first, Settings::OPTION );
+		delete_blog_option( $second, Settings::OPTION );
+
+		Lifecycle::on_activate( true );
+
+		$this->assertIsArray( get_blog_option( $first, Settings::OPTION ) );
+		$this->assertIsArray( get_blog_option( $second, Settings::OPTION ) );
+
+		switch_to_blog( $second );
+		Settings::update( array( 'heading' => 'Second site only' ) );
+		restore_current_blog();
+
+		$this->assertSame( '', Settings::get()['heading'] );
+	}
+
+	public function test_network_uninstall_removes_the_options_on_every_site() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs a multisite install (bin/check --full runs the multisite suite).' );
+		}
+		$first  = get_current_blog_id();
+		$second = $this->factory()->blog->create();
+		update_blog_option( $first, Settings::OPTION, Settings::DEFAULTS );
+		update_blog_option( $second, Settings::OPTION, Settings::DEFAULTS );
+		update_blog_option( $second, self::LAST_CHECK, array( 'ok' => true ) );
+
+		Lifecycle::on_uninstall();
+
+		$this->assertFalse( get_blog_option( $first, Settings::OPTION, false ) );
+		$this->assertFalse( get_blog_option( $second, Settings::OPTION, false ) );
+		$this->assertFalse( get_blog_option( $second, self::LAST_CHECK, false ) );
+	}
+}

@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall. Nothing is stored yet; each component that stores data adds its cleanup here (SPEC §14).
+ * Uninstall: removes each site's data, unless "keep data" is on (SPEC §14). Runs without the bootstrap, so it loads its own classes.
  *
  * @package Performant\MaintenanceMode
  */
@@ -10,3 +10,8 @@
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
+
+require_once __DIR__ . '/src/Autoloader.php';
+Performant\MaintenanceMode\Autoloader::register( __DIR__ . '/src' );
+
+Performant\MaintenanceMode\Lifecycle::on_uninstall();

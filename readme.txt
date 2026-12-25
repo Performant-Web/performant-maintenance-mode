@@ -17,3 +17,4 @@ Performant Maintenance Mode is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* Activation keeps existing settings, deactivation turns the page off, and uninstall removes the data unless "keep data" is on.
