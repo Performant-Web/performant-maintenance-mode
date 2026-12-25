@@ -8,8 +8,8 @@
 namespace Performant\MaintenanceMode;
 
 /**
- * Activation creates the settings only when missing, so reactivating keeps the owner's page. Deactivation has
- * no work: the plugin's hooks go away with it, so the site is live at once and the stored mode is kept.
+ * Activation creates the settings only when missing, so reactivating keeps the owner's page. On deactivation the
+ * plugin's hooks go away, so the site is live at once and the stored mode is kept; caches are cleared if the mode wasn't live.
  */
 final class Lifecycle {
 
@@ -29,6 +29,15 @@ final class Lifecycle {
 	 */
 	public static function activate(): void {
 		add_option( Settings::OPTION, Settings::DEFAULTS, '', true );
+	}
+
+	/**
+	 * Deactivation hook. Page caches may hold our page, so clear them; while live none does, and flushing for nothing costs.
+	 */
+	public static function on_deactivate(): void {
+		if ( Mode::current() !== 'live' ) {
+			CachePurge::purge();
+		}
 	}
 
 	/**
