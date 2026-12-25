@@ -49,7 +49,7 @@ class Gate {
 	 */
 	public function should_show( string $path ): bool {
 		// Robots.txt must never be a 503 (SPEC §6.5); administrators always see the site.
-		$show = ! is_robots() && ! current_user_can( 'manage_options' );
+		$show = ! is_robots() && ! current_user_can( 'manage_options' ) && ! $this->bypassed();
 
 		/**
 		 * Filters whether this request gets the maintenance page.
@@ -58,6 +58,33 @@ class Gate {
 		 * @param string $path The request path, relative to the home path, without the query string.
 		 */
 		return (bool) apply_filters( 'perfmaint_show_page', $show, $path );
+	}
+
+	/**
+	 * Whether a chosen role, the private link or its cookie lets this request see the site (SPEC F4).
+	 *
+	 * @return bool
+	 */
+	private function bypassed(): bool {
+		if ( Bypass::role_allowed() ) {
+			return true;
+		}
+		if ( Bypass::link_used() ) {
+			$this->issue_cookie();
+		} elseif ( ! Bypass::cookie_used() ) {
+			return false;
+		}
+		Bypass::no_cache();
+		return true;
+	}
+
+	/**
+	 * Set the pass cookie. The test lab replaces this.
+	 *
+	 * @return void
+	 */
+	protected function issue_cookie(): void {
+		Bypass::set_cookie();
 	}
 
 	/**

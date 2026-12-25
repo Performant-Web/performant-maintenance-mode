@@ -26,6 +26,13 @@ class FrontRequest extends Gate {
 	private static ?WP_UnitTestCase $case = null;
 
 	/**
+	 * Whether the gate asked for the pass cookie during the last request.
+	 *
+	 * @var bool
+	 */
+	public static bool $cookie_issued = false;
+
+	/**
 	 * Give the lab the test case; call from setUp().
 	 *
 	 * @param WP_UnitTestCase $test_case The test.
@@ -44,8 +51,9 @@ class FrontRequest extends Gate {
 	 * @return array{status:int, headers:array<string,string>, body:string} A request the gate lets through has status 200, no headers and an empty body.
 	 */
 	public static function get( string $path, ?string $role = null, array $cookies = array() ): array {
-		$old_cookies = $_COOKIE;
-		$_COOKIE     = array_merge( $_COOKIE, $cookies ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		self::$cookie_issued = false;
+		$old_cookies         = $_COOKIE;
+		$_COOKIE             = array_merge( $_COOKIE, $cookies ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		wp_set_current_user( null === $role ? 0 : self::create_user( $role ) );
 		self::$case->go_to( home_url( $path ) );
 
@@ -99,6 +107,15 @@ class FrontRequest extends Gate {
 	 * @return void
 	 */
 	protected function send_headers( string $mode, int $hours ): void {} // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+
+	/**
+	 * Record the request instead of setting a cookie.
+	 *
+	 * @return void
+	 */
+	protected function issue_cookie(): void {
+		self::$cookie_issued = true;
+	}
 
 	/**
 	 * Throw instead of exiting.
