@@ -30,7 +30,7 @@ final class Settings {
 	/**
 	 * Tags allowed in the page text (SPEC F3): bold, links and line breaks.
 	 */
-	private const TEXT_TAGS = array(
+	public const TEXT_TAGS = array(
 		'strong' => array(),
 		'b'      => array(),
 		'a'      => array( 'href' => true ),
