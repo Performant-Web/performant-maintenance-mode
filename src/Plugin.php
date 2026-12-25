@@ -36,6 +36,7 @@ final class Plugin {
 		self::$booted = true;
 
 		Gate::register();
+		OpenPaths::register();
 
 		/**
 		 * Fires once the plugin has booted.
