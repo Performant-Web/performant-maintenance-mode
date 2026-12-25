@@ -37,6 +37,7 @@ final class Plugin {
 
 		Gate::register();
 		OpenPaths::register();
+		Rest::register();
 
 		/**
 		 * Fires once the plugin has booted.
