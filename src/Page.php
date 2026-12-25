@@ -12,6 +12,11 @@ namespace Performant\MaintenanceMode;
  */
 final class Page {
 
+	/**
+	 * Meta name VisitorCheck looks for, so it can tell our page from the site (SPEC F5).
+	 */
+	public const MARKER = 'perfmaint-page';
+
 	private const LIGHT = array(
 		'bg'     => '#ffffff',
 		'fg'     => '#1e1e1e',
@@ -41,6 +46,7 @@ final class Page {
 			. '<meta charset="' . esc_attr( get_bloginfo( 'charset' ) ) . '">' . "\n"
 			. '<meta name="viewport" content="width=device-width, initial-scale=1">' . "\n"
 			. '<meta name="robots" content="noindex">' . "\n"
+			. '<meta name="' . self::MARKER . '" content="' . esc_attr( $mode ) . '">' . "\n"
 			. '<title>' . esc_html( $heading ) . '</title>' . "\n"
 			. '<style>' . self::css( $settings ) . '</style>' . "\n"
 			. '</head>' . "\n"
