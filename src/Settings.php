@@ -20,6 +20,7 @@ final class Settings {
 	public const MAX_TEXT       = 2000;
 	public const MAX_PATHS      = 50;
 	public const MAX_PATH_CHARS = 200;
+	public const MAX_BYTES      = 4096;
 
 	/**
 	 * Keys that must be written by their own component, never through update().
@@ -88,6 +89,10 @@ final class Settings {
 		}
 
 		$merged = array_merge( self::get(), $clean );
+		$size   = strlen( serialize( $merged ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Measuring the stored size.
+		if ( $size > self::MAX_BYTES ) {
+			return self::too_large( $size );
+		}
 		update_option( self::OPTION, $merged, true );
 
 		return $merged;
@@ -262,6 +267,29 @@ final class Settings {
 			array(
 				'status' => 400,
 				'field'  => $field,
+			)
+		);
+	}
+
+	/**
+	 * The error for a save that would break the SPEC §9 storage budget.
+	 *
+	 * @param int $size Bytes the option would take.
+	 * @return WP_Error
+	 */
+	private static function too_large( int $size ): WP_Error {
+		return new WP_Error(
+			'perfmaint_too_large',
+			sprintf(
+				/* translators: 1: size in bytes, 2: maximum size in bytes. */
+				__( 'These settings take %1$d bytes and the limit is %2$d. Shorten the page text or the list of open paths.', 'performant-maintenance-mode' ),
+				$size,
+				self::MAX_BYTES
+			),
+			array(
+				'status' => 400,
+				'size'   => $size,
+				'limit'  => self::MAX_BYTES,
 			)
 		);
 	}
