@@ -1,0 +1,19 @@
+=== Performant Maintenance Mode ===
+Tags: maintenance mode, coming soon, under construction, 503, offline
+Requires at least: 6.8
+Tested up to: 7.2
+Requires PHP: 8.0
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Show visitors a simple maintenance or coming soon page with one switch. Tells search engines the right thing, and proves it's working.
+
+== Description ==
+
+Performant Maintenance Mode is in development and not yet released.
+
+== Changelog ==
+
+= 0.1.0 =
+* In development.
