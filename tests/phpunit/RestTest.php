@@ -130,6 +130,8 @@ class RestTest extends WP_UnitTestCase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( 'could_not_check', $response->get_data()['result'] );
+		$this->assertNotSame( '', $response->get_data()['message']['title'] );
+		$this->assertArrayHasKey( 'help', $response->get_data()['message'] );
 	}
 
 	public function test_check_is_refused_to_an_editor_and_a_signed_out_visitor() {

@@ -124,4 +124,33 @@ class VisitorCheckTest extends WP_UnitTestCase {
 			$wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", VisitorCheck::OPTION ) ) // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		);
 	}
+
+	private function msg( string $kind, string $mode = Mode::MAINTENANCE, int $status = 0, array $caches = array(), string $cause = '' ): array {
+		$result           = compact( 'mode', 'status', 'caches', 'cause' );
+		$result['result'] = $kind;
+		return VisitorCheck::message( $result );
+	}
+
+	public function test_messages_for_each_result() {
+		$work = $this->msg( 'working', Mode::MAINTENANCE, 503 );
+		$this->assertSame( 'Visitors get this page (status 503).', $work['title'] );
+		$live = $this->msg( 'working', Mode::LIVE, 200 );
+		$this->assertSame( 'Visitors see your site (status 200).', $live['title'] );
+
+		$named = $this->msg( 'site_showing', Mode::MAINTENANCE, 200, array( 'WP Rocket', 'Autoptimize' ) );
+		$this->assertSame( 'Clear the cache in WP Rocket, Autoptimize, then check again.', $named['help'] );
+		$bare = $this->msg( 'site_showing', Mode::MAINTENANCE, 200 );
+		$this->assertStringContainsString( "Your host's cache may be keeping it.", $bare['help'] );
+
+		$page = $this->msg( 'page_showing', Mode::LIVE, 503 );
+		$this->assertStringContainsString( 'Your site is live, but visitors still get this page.', $page['title'] );
+
+		$fail = $this->msg( 'could_not_check', Mode::LIVE, 0, array(), 'http_request_failed: timed out' );
+		$this->assertSame( "Couldn't check what visitors see: http_request_failed: timed out.", $fail['title'] );
+		$this->assertStringContainsString( 'private browser window', $fail['help'] );
+
+		foreach ( array( $work, $live, $named, $bare, $page, $fail ) as $m ) {
+			$this->assertDoesNotMatchRegularExpression( '#https?://#', $m['title'] . $m['help'] );
+		}
+	}
 }

@@ -119,7 +119,9 @@ final class Rest {
 	 * @return WP_REST_Response
 	 */
 	public static function check(): WP_REST_Response {
-		return rest_ensure_response( VisitorCheck::run() );
+		$result            = VisitorCheck::run();
+		$result['message'] = VisitorCheck::message( $result );
+		return rest_ensure_response( $result );
 	}
 
 	/**
