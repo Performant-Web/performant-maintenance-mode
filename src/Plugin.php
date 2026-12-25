@@ -36,6 +36,7 @@ final class Plugin {
 		self::$booted = true;
 
 		Gate::register();
+		AdminBar::register();
 		OpenPaths::register();
 		Rest::register();
 
