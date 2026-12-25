@@ -147,4 +147,44 @@ class SettingsTest extends WP_UnitTestCase {
 
 		$this->assertLessThan( 4096, strlen( $serialised ) );
 	}
+
+	public function test_a_save_over_4096_bytes_is_refused_and_the_option_is_unchanged() {
+		Settings::update( array( 'text' => str_repeat( 't', 2000 ) ) );
+		$before = get_option( Settings::OPTION );
+
+		$result = Settings::update( array( 'paths' => $this->paths( 50, 200 ) ) );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'perfmaint_too_large', $result->get_error_code() );
+		$this->assertSame( 400, $result->get_error_data()['status'] );
+		$this->assertSame( $before, get_option( Settings::OPTION ) );
+	}
+
+	public function test_the_largest_accepted_option_is_at_most_4096_bytes() {
+		$result = Settings::update(
+			array(
+				'heading' => str_repeat( 'h', 200 ),
+				'text'    => str_repeat( 't', 2000 ),
+				'paths'   => $this->paths( 4, 200 ),
+			)
+		);
+
+		$this->assertIsArray( $result );
+		$this->assertLessThanOrEqual( 4096, strlen( serialize( get_option( Settings::OPTION ) ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Measuring the stored size.
+	}
+
+	/**
+	 * Distinct paths, so de-duplication keeps them all.
+	 *
+	 * @param int $count  How many.
+	 * @param int $length Characters in each.
+	 * @return string[]
+	 */
+	private function paths( int $count, int $length ): array {
+		$paths = array();
+		for ( $i = 0; $i < $count; $i++ ) {
+			$paths[] = str_pad( '/p' . $i, $length, 'x' );
+		}
+		return $paths;
+	}
 }
