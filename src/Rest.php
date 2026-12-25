@@ -49,6 +49,15 @@ final class Rest {
 		);
 		register_rest_route(
 			self::NAMESPACE,
+			'/check',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( self::class, 'check' ),
+				'permission_callback' => $can,
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
 			'/token',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -102,6 +111,15 @@ final class Rest {
 				'maintenance_overdue' => Mode::maintenance_overdue(),
 			)
 		);
+	}
+
+	/**
+	 * POST /check: always 200; "couldn't check" is a result, not an error.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public static function check(): WP_REST_Response {
+		return rest_ensure_response( VisitorCheck::run() );
 	}
 
 	/**

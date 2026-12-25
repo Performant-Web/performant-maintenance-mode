@@ -176,4 +176,9 @@ class PageTest extends WP_UnitTestCase {
 		remove_filter( 'gettext', $translate, 10 );
 		$this->assertStringContainsString( 'Bald gibt es hier etwas Neues.', $html );
 	}
+
+	public function test_the_page_carries_a_marker_with_the_mode() {
+		$this->assertStringContainsString( '<meta name="perfmaint-page" content="maintenance">', Page::render( Settings::DEFAULTS, Mode::MAINTENANCE ) );
+		$this->assertStringContainsString( '<meta name="perfmaint-page" content="coming-soon">', Page::render( Settings::DEFAULTS, Mode::COMING_SOON ) );
+	}
 }

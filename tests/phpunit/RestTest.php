@@ -119,4 +119,23 @@ class RestTest extends WP_UnitTestCase {
 		}
 		$this->assertSame( 'live', Mode::current() );
 	}
+
+	public function test_check_as_administrator_returns_a_result() {
+		$this->as_role( 'administrator' );
+		add_filter(
+			'pre_http_request',
+			static fn() => new \WP_Error( 'http_request_failed', 'Operation timed out' )
+		);
+		$response = $this->dispatch( 'POST', '/check' );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'could_not_check', $response->get_data()['result'] );
+	}
+
+	public function test_check_is_refused_to_an_editor_and_a_signed_out_visitor() {
+		$this->as_role( 'editor' );
+		$this->assertSame( 403, $this->dispatch( 'POST', '/check' )->get_status() );
+		wp_set_current_user( 0 );
+		$this->assertSame( 401, $this->dispatch( 'POST', '/check' )->get_status() );
+	}
 }
