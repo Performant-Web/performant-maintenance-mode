@@ -76,6 +76,43 @@ class BypassTest extends WP_UnitTestCase {
 		$this->assertFalse( Bypass::matches( '' ) );
 	}
 
+	public function test_the_link_and_the_cookie_each_keep_the_site_out_of_caches() {
+		FrontRequest::get( '/?perfmaint_pass=' . Bypass::token() );
+		$this->assertTrue( FrontRequest::$no_cache, 'link' );
+
+		FrontRequest::get( '/', null, array( 'perfmaint_pass' => Bypass::token() ) );
+		$this->assertTrue( FrontRequest::$no_cache, 'cookie' );
+	}
+
+	public function test_our_page_for_a_refused_visitor_is_not_recorded_as_cached_site() {
+		Settings::update( array( 'roles' => array( 'editor' ) ) );
+		FrontRequest::get( '/', 'subscriber' );
+		$this->assertFalse( FrontRequest::$no_cache, 'editor role not held' );
+
+		FrontRequest::get( '/?perfmaint_pass=stale' );
+		$this->assertFalse( FrontRequest::$no_cache, 'stale token' );
+
+		FrontRequest::get( '/', null, array( 'perfmaint_pass' => 'stale' ) );
+		$this->assertFalse( FrontRequest::$no_cache, 'stale cookie' );
+	}
+
+	public function test_an_administrator_does_not_go_through_the_bypass() {
+		FrontRequest::get( '/', 'administrator' );
+		$this->assertFalse( FrontRequest::$no_cache );
+	}
+
+	/**
+	 * A separate process, so the constant cannot leak in from another test.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_no_cache_defines_donotcachepage() {
+		$this->assertFalse( defined( 'DONOTCACHEPAGE' ) );
+		Bypass::no_cache();
+		$this->assertTrue( defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE );
+	}
+
 	public function test_the_token_is_32_characters_and_differs_on_each_replace() {
 		$first = Bypass::token();
 		$this->assertSame( 32, strlen( $first ) );

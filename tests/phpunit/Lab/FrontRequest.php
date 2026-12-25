@@ -33,6 +33,13 @@ class FrontRequest extends Gate {
 	public static bool $cookie_issued = false;
 
 	/**
+	 * Whether the gate asked for the no-cache step during the last request.
+	 *
+	 * @var bool
+	 */
+	public static bool $no_cache = false;
+
+	/**
 	 * Give the lab the test case; call from setUp().
 	 *
 	 * @param WP_UnitTestCase $test_case The test.
@@ -52,6 +59,7 @@ class FrontRequest extends Gate {
 	 */
 	public static function get( string $path, ?string $role = null, array $cookies = array() ): array {
 		self::$cookie_issued = false;
+		self::$no_cache      = false;
 		$old_cookies         = $_COOKIE;
 		$_COOKIE             = array_merge( $_COOKIE, $cookies ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		wp_set_current_user( null === $role ? 0 : self::create_user( $role ) );
@@ -115,6 +123,15 @@ class FrontRequest extends Gate {
 	 */
 	protected function issue_cookie(): void {
 		self::$cookie_issued = true;
+	}
+
+	/**
+	 * Record the no-cache step instead of sending headers and defining DONOTCACHEPAGE.
+	 *
+	 * @return void
+	 */
+	protected function keep_out_of_caches(): void {
+		self::$no_cache = true;
 	}
 
 	/**

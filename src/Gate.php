@@ -74,8 +74,17 @@ class Gate {
 		} elseif ( ! Bypass::cookie_used() ) {
 			return false;
 		}
-		Bypass::no_cache();
+		$this->keep_out_of_caches();
 		return true;
+	}
+
+	/**
+	 * Tell caches not to store this response. The test lab records the call instead.
+	 *
+	 * @return void
+	 */
+	protected function keep_out_of_caches(): void {
+		Bypass::no_cache();
 	}
 
 	/**
