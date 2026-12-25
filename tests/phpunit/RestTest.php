@@ -1,0 +1,122 @@
+<?php
+/**
+ * Covers the REST routes: permissions, mode, token and settings.
+ *
+ * @package Performant\MaintenanceMode
+ */
+
+namespace Performant\MaintenanceMode\Tests;
+
+use Performant\MaintenanceMode\Bypass;
+use Performant\MaintenanceMode\Mode;
+use Performant\MaintenanceMode\Settings;
+use WP_REST_Request;
+use WP_REST_Server;
+use WP_UnitTestCase;
+
+/**
+ * Dispatches through WP_REST_Server.
+ */
+class RestTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		delete_option( Settings::OPTION );
+		global $wp_rest_server;
+		$wp_rest_server = new WP_REST_Server(); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WordPress core test global.
+		do_action( 'rest_api_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
+	}
+
+	public function tear_down() {
+		global $wp_rest_server;
+		$wp_rest_server = null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WordPress core test global.
+		parent::tear_down();
+	}
+
+	private function dispatch( string $method, string $route, array $params = array() ) {
+		$request = new WP_REST_Request( $method, '/performant-maintenance/v1' . $route );
+		$request->set_body_params( $params );
+		return rest_get_server()->dispatch( $request );
+	}
+
+	private function as_role( string $role ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+	}
+
+	public function test_administrator_switches_mode() {
+		$this->as_role( 'administrator' );
+		$response = $this->dispatch( 'POST', '/mode', array( 'mode' => 'maintenance' ) );
+		$data     = $response->get_data();
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'maintenance', $data['mode'] );
+		$this->assertGreaterThan( 0, $data['switched_on_at'] );
+		$this->assertFalse( $data['maintenance_overdue'] );
+		$this->assertSame( 'maintenance', Mode::current() );
+	}
+
+	public function test_unknown_mode_gives_400() {
+		$this->as_role( 'administrator' );
+		$response = $this->dispatch( 'POST', '/mode', array( 'mode' => 'off' ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfmaint_invalid', $response->get_data()['code'] );
+	}
+
+	public function test_settings_read_and_write() {
+		$this->as_role( 'administrator' );
+		$saved = $this->dispatch( 'POST', '/settings', array( 'heading' => 'Back soon' ) );
+		$this->assertSame( 200, $saved->get_status() );
+		$this->assertSame( 'Back soon', $saved->get_data()['heading'] );
+
+		$data = $this->dispatch( 'GET', '/settings' )->get_data();
+		$this->assertSame( 'Back soon', $data['heading'] );
+		$this->assertArrayNotHasKey( 'mode', $data );
+		$this->assertArrayNotHasKey( 'switched_on_at', $data );
+		$this->assertStringContainsString( Bypass::PARAM . '=', $data['link'] );
+	}
+
+	public function test_bad_colour_gives_400_and_saves_nothing() {
+		$this->as_role( 'administrator' );
+		$before   = get_option( Settings::OPTION );
+		$response = $this->dispatch(
+			'POST',
+			'/settings',
+			array(
+				'heading'      => 'Changed',
+				'accent_color' => 'red',
+			)
+		);
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfmaint_invalid', $response->get_data()['code'] );
+		$this->assertSame( 'accent_color', $response->get_data()['data']['field'] );
+		$this->assertSame( $before, get_option( Settings::OPTION ) );
+	}
+
+	public function test_token_route_replaces_the_link() {
+		$this->as_role( 'administrator' );
+		$old  = Bypass::token();
+		$data = $this->dispatch( 'POST', '/token' )->get_data();
+
+		$this->assertStringNotContainsString( $old, $data['link'] );
+		$this->assertSame( Bypass::link(), $data['link'] );
+		$this->assertFalse( Bypass::matches( $old ) );
+	}
+
+	public function test_editor_gets_403_and_signed_out_gets_401() {
+		$routes = array(
+			array( 'POST', '/mode', array( 'mode' => 'maintenance' ) ),
+			array( 'POST', '/token', array() ),
+			array( 'GET', '/settings', array() ),
+			array( 'POST', '/settings', array( 'heading' => 'x' ) ),
+		);
+		foreach ( $routes as $route ) {
+			$this->as_role( 'editor' );
+			$this->assertSame( 403, $this->dispatch( ...$route )->get_status(), $route[1] );
+			wp_set_current_user( 0 );
+			$this->assertSame( 401, $this->dispatch( ...$route )->get_status(), $route[1] );
+		}
+		$this->assertSame( 'live', Mode::current() );
+	}
+}
