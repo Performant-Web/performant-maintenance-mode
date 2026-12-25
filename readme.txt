@@ -19,9 +19,14 @@ Performant Maintenance Mode is in development and not yet released.
 
 Under "What visitors see", press "Check what visitors see". The plugin asks your home page as a signed-out visitor and tells you if it gets the page, still gets your site (usually a page cache), or could not check. It also runs after each switch.
 
+= Can I switch it from the command line? =
+
+Yes, with WP-CLI: `wp performant-maintenance on` (add `--mode=coming-soon` for the coming soon page), `wp performant-maintenance off`, `wp performant-maintenance status` and `wp performant-maintenance check`. `on` and `off` check what visitors see afterwards. `status` exits 0 when the site is live and 1 when the page is on. `check` exits 0 when visitors get the right thing and 1 otherwise. On multisite, use `--url` to pick the site.
+
 == Changelog ==
 
 = 0.1.0 =
+* WP-CLI: `wp performant-maintenance on`, `off`, `status` and `check`.
 * In development.
 * The admin bar shows "Maintenance is on" (or "Coming soon is on") to people who can turn it off, only while the site is off.
 * Settings → Maintenance Mode: the switch, the page's fields with a preview, who gets through (roles, private link, open paths) and "keep data".
