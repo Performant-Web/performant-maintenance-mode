@@ -8,7 +8,9 @@ const PLUGIN = 'performant-maintenance-mode/performant-maintenance-mode';
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+const OURS: Entry[] = [
+	{ key: 'options-general.php → options-general.php?page=performant-maintenance-mode', label: 'Maintenance Mode' },
+];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );

@@ -7,6 +7,8 @@
 
 namespace Performant\MaintenanceMode;
 
+use Performant\MaintenanceMode\Admin\SettingsScreen;
+
 /**
  * Wires the components together on plugins_loaded. Components are added as they're built (SPEC §9, ROADMAP).
  */
@@ -39,6 +41,7 @@ final class Plugin {
 		AdminBar::register();
 		OpenPaths::register();
 		Rest::register();
+		SettingsScreen::register();
 
 		/**
 		 * Fires once the plugin has booted.
