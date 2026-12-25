@@ -49,7 +49,7 @@ class Gate {
 	 */
 	public function should_show( string $path ): bool {
 		// Robots.txt must never be a 503 (SPEC §6.5); administrators always see the site.
-		$show = ! is_robots() && ! current_user_can( 'manage_options' ) && ! $this->bypassed();
+		$show = ! is_robots() && ! OpenPaths::is_open( $path ) && ! current_user_can( 'manage_options' ) && ! $this->bypassed();
 
 		/**
 		 * Filters whether this request gets the maintenance page.
