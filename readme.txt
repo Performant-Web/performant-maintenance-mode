@@ -30,6 +30,7 @@ Paste the block from Settings → Maintenance Mode → Diagnostics (or Tools →
 == Changelog ==
 
 = 0.1.0 =
+* Multisite: each site has its own switch; a site added to a network-active plugin gets its settings when it is created.
 * Copy diagnostics: a block to paste into a support request, on the settings screen and in Site Health → Info.
 * WP-CLI: `wp performant-maintenance on`, `off`, `status` and `check`.
 * In development.

@@ -159,6 +159,7 @@ Free (v0.1), and there is no Pro:
 
 ## 11. Compatibility
 - WordPress oldest-supported, most common and newest; single and multisite (per site).
+- A site added to a network while the plugin is network-active gets its settings when it is created (Live, like any first activation); tests in `tests/phpunit/MultisiteTest.php`.
 - **Caches cleared in v0.1:** WP Super Cache, W3 Total Cache, WP Rocket, LiteSpeed Cache, WP Fastest Cache, and the object cache. Each only if its function exists. A host's own cache can't be cleared; the check finds it.
 - WooCommerce, with its Coming soon mode on and off; classic and block themes; Elementor installed.
 
