@@ -177,6 +177,18 @@
 				link.select();
 			}
 		} );
+		const diagnostics = $1( '#perfmaint-diagnostics' );
+		const diagnosticsStatus = $1( '#perfmaint-diagnostics-status' );
+		$1( '#perfmaint-copy-diagnostics' ).addEventListener( 'click', async () => {
+			try {
+				await navigator.clipboard.writeText( diagnostics.value );
+				diagnosticsStatus.textContent = __( 'Copied.', 'performant-maintenance-mode' );
+			} catch ( e ) {
+				diagnostics.focus();
+				diagnostics.select();
+				diagnosticsStatus.textContent = __( 'Press Ctrl+C (Cmd+C on a Mac) to copy.', 'performant-maintenance-mode' );
+			}
+		} );
 		$1( '#perfmaint-replace' ).addEventListener( 'click', () => {
 			// eslint-disable-next-line no-alert
 			if ( ! window.confirm( __( 'Anyone using the old link will see the page again. Replace it?', 'performant-maintenance-mode' ) ) ) {

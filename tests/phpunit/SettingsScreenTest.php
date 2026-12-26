@@ -124,9 +124,17 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		};
 	}
 
+	public function test_shows_the_diagnostics_block_and_copy_button() {
+		$html = $this->screen();
+		$this->assertStringContainsString( 'id="perfmaint-diagnostics"', $html );
+		$this->assertStringContainsString( 'Mode: live', $html );
+		$this->assertStringContainsString( 'Copy diagnostics', $html );
+	}
+
 	public function test_rendering_runs_at_most_five_queries() {
 		global $wpdb;
 		wp_roles(); // Loaded by the admin anyway before the screen renders.
+		wp_get_theme()->get( 'Name' ); // Core's admin loads the theme (and its roots transient) before any screen, too.
 		$before = $wpdb->num_queries;
 		$this->screen();
 		$this->assertLessThanOrEqual( 5, $wpdb->num_queries - $before );
@@ -191,6 +199,7 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		global $wpdb;
 		update_option( VisitorCheck::OPTION, VisitorCheck::classify( Mode::LIVE, new \WP_Error( 'x', 'y' ), array() ), false );
 		wp_roles();
+		wp_get_theme()->get( 'Name' ); // Core's admin loads the theme before any screen.
 		$before = $wpdb->num_queries;
 		$this->screen();
 		$this->assertLessThanOrEqual( 5, $wpdb->num_queries - $before );

@@ -8,6 +8,7 @@
 namespace Performant\MaintenanceMode\Admin;
 
 use Performant\MaintenanceMode\Bypass;
+use Performant\MaintenanceMode\Diagnostics;
 use Performant\MaintenanceMode\Mode;
 use Performant\MaintenanceMode\Page;
 use Performant\MaintenanceMode\Settings;
@@ -120,6 +121,7 @@ final class SettingsScreen {
 		self::preview_frame();
 		echo '</div>';
 		self::access_section( $settings );
+		self::diagnostics_section();
 		echo '</div>';
 	}
 
@@ -265,6 +267,16 @@ final class SettingsScreen {
 		echo '<p><label><input type="checkbox" id="perfmaint-keep_data" data-field="keep_data"' . checked( (bool) $s['keep_data'], true, false ) . '> ' . esc_html__( 'Keep settings when the plugin is deleted', 'performant-maintenance-mode' ) . '</label></p>';
 		self::save_button( __( 'Save', 'performant-maintenance-mode' ), 'access' );
 		echo '</form>';
+	}
+
+	/**
+	 * The Copy diagnostics block: read-only text to paste into a support request.
+	 */
+	private static function diagnostics_section(): void {
+		echo '<div id="perfmaint-diagnostics-section"><h2>' . esc_html__( 'Diagnostics', 'performant-maintenance-mode' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Paste this into a support request. Nothing is sent from your site.', 'performant-maintenance-mode' ) . '</p>';
+		echo '<p><label class="screen-reader-text" for="perfmaint-diagnostics">' . esc_html__( 'Diagnostics', 'performant-maintenance-mode' ) . '</label><textarea id="perfmaint-diagnostics" class="large-text code" rows="12" readonly>' . esc_textarea( Diagnostics::text() ) . '</textarea></p>';
+		echo '<p><button type="button" class="button" id="perfmaint-copy-diagnostics">' . esc_html__( 'Copy diagnostics', 'performant-maintenance-mode' ) . '</button> <span id="perfmaint-diagnostics-status" role="status" aria-live="polite"></span></p></div>';
 	}
 
 	/**
