@@ -195,6 +195,35 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'notice-warning', $html );
 	}
 
+	public function test_a_problem_result_prints_learn_more_and_the_warning_does_too() {
+		update_option(
+			VisitorCheck::OPTION,
+			array(
+				'result'     => VisitorCheck::COULD_NOT_CHECK,
+				'mode'       => Mode::MAINTENANCE,
+				'status'     => 0,
+				'caches'     => array(),
+				'cause'      => 'http_request_failed: timed out',
+				'checked_at' => time(),
+			),
+			false
+		);
+		$this->overdue( 48 );
+		$html = $this->screen();
+
+		$this->assertStringContainsString( 'href="https://performantweb.com/guides/maintenance-mode/#could-not-check" target="_blank" rel="noopener">Learn more</a>', $html );
+		$this->assertStringContainsString( 'href="https://performantweb.com/guides/maintenance-mode/#48-hours" target="_blank" rel="noopener">Learn more</a>', $html );
+	}
+
+	public function test_the_support_forum_link_sits_under_the_diagnostics() {
+		$html    = $this->screen();
+		$support = strpos( $html, 'href="https://wordpress.org/support/plugin/performant-maintenance-mode/" target="_blank" rel="noopener"' );
+
+		$this->assertNotFalse( $support );
+		$this->assertGreaterThan( strpos( $html, 'id="perfmaint-diagnostics"' ), $support );
+		$this->assertGreaterThan( strpos( $html, 'id="perfmaint-diagnostics-section"' ), $support );
+	}
+
 	public function test_a_stored_result_keeps_rendering_within_five_queries() {
 		global $wpdb;
 		update_option( VisitorCheck::OPTION, VisitorCheck::classify( Mode::LIVE, new \WP_Error( 'x', 'y' ), array() ), false );

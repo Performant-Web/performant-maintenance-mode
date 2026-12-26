@@ -92,14 +92,14 @@ Chosen from what the category's largest plugins are called; volumes not measured
 Free (v0.1), and there is no Pro:
 
 - **F1 One switch:** Live, Maintenance or Coming soon.
-- **F2 The right answer for search engines.** Maintenance sends 503 and `Retry-After` (default 1 hour). Coming soon sends 200 with `noindex`. The screen says in one line what each means, and warns when maintenance has been on for 48 hours: Google advises a 503 for a day or two at most.
+- **F2 The right answer for search engines.** Maintenance sends 503 and `Retry-After` (default 1 hour). Coming soon sends 200 with `noindex`. The screen says in one line what each means, and warns when maintenance has been on for 48 hours: Google advises a 503 for a day or two at most. The warning and each problem result have a "Learn more" link to the matching anchor of the guide at performantweb.com (design-guidance 14).
 - **F3 The page:** heading, text (bold, links, line breaks), logo, background image or colour, accent colour, an optional "Sign in" link. It follows the visitor's light or dark setting unless a colour is chosen. Good defaults: usable with nothing changed. With nothing set, the heading is the site name and the text is "We're doing some maintenance. Please check back soon." (maintenance) or "Something new is coming here soon." (coming soon), in the site's language (provisional, #10).
 - **F4 Who gets through:** administrators always, other roles by choice; a private link that can be copied and replaced; a list of paths left open (one per line, `*` at the end).
 - **F5 "What visitors see":** a button, and automatically after each switch. The server asks its own home page as a signed-out visitor and shows the status code and whether our page came back. Four results: working; still showing the site (a cache, with how to clear it); still showing the page after turning it off; couldn't check, with the cause and how to check by hand in a private window.
 - **F6 Caches:** after a switch, clear the page cache of the plugins in §11 through their documented functions.
 - **F7 Admin bar:** "Maintenance is on" for people who can change it, only while it is on, linking to the screen.
 - **F8 WP-CLI:** `on [--mode=coming-soon]`, `off`, `status` (exit 0 when live, 1 when the page is on), `check`.
-- **F9 Copy diagnostics** (CORE C8).
+- **F9 Copy diagnostics** (CORE C8). Under it, "Ask on the support forum" links to the plugin's forum page.
 
 **Not doing in v0.1, and why:** schedules and countdowns (a page that turns itself off at the wrong time is worse than a click; from requests); email signup (stores personal data); network-wide switch on multisite (each site has its own).
 

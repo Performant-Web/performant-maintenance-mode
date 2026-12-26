@@ -32,6 +32,7 @@ Paste the block from Settings → Maintenance Mode → Diagnostics (or Tools →
 = 0.1.0 =
 * Multisite: each site has its own switch; a site added to a network-active plugin gets its settings when it is created.
 * Copy diagnostics: a block to paste into a support request, on the settings screen and in Site Health → Info.
+* Settings → Maintenance Mode: problems and the 48-hour warning link to a "Learn more" guide; the diagnostics block links to the support forum.
 * WP-CLI: `wp performant-maintenance on`, `off`, `status` and `check`.
 * In development.
 * The admin bar shows "Maintenance is on" (or "Coming soon is on") to people who can turn it off, only while the site is off.

@@ -60,16 +60,25 @@
 	const kinds = { working: 'success', could_not_check: 'error' };
 
 	// Fill the result box; text is set with textContent, never as HTML.
-	function showResult( box, notice, title, help, checkedAt ) {
+	// learn is the guide address; it becomes a "Learn more" link opened in a new tab.
+	function showResult( box, notice, title, help, checkedAt, learn ) {
 		box.className = 'perfmaint-result' + ( notice ? ' notice inline notice-' + notice : '' );
 		box.textContent = '';
-		const lines = [ [ title, true ], [ help, false ], [ checkedAt, false ] ];
-		lines.forEach( ( [ text, strong ] ) => {
+		const learnText = learn ? __( 'Learn more', 'performant-maintenance-mode' ) : '';
+		const lines = [ [ title, true ], [ help, false ], [ learnText, false, learn ], [ checkedAt, false ] ];
+		lines.forEach( ( [ text, strong, href ] ) => {
 			if ( ! text ) {
 				return;
 			}
 			const p = document.createElement( 'p' );
-			if ( strong ) {
+			if ( href ) {
+				const a = document.createElement( 'a' );
+				a.href = href;
+				a.target = '_blank';
+				a.rel = 'noopener';
+				a.textContent = text;
+				p.appendChild( a );
+			} else if ( strong ) {
 				const b = document.createElement( 'strong' );
 				b.textContent = text;
 				p.appendChild( b );
@@ -96,7 +105,7 @@
 		try {
 			const result = await apiFetch( post( '/check', {} ) );
 			const notice = kinds[ result.result ] || 'warning';
-			showResult( box, notice, result.message.title, result.message.help, __( 'Checked just now.', 'performant-maintenance-mode' ) );
+			showResult( box, notice, result.message.title, result.message.help, __( 'Checked just now.', 'performant-maintenance-mode' ), result.message.learn );
 		} catch ( error ) {
 			if ( error && ( error.data && ( error.data.status === 401 || error.data.status === 403 ) || /^rest_forbidden/.test( error.code || '' ) ) ) {
 				showResult( box, 'error', __( "Couldn't check: you no longer have permission.", 'performant-maintenance-mode' ) );
