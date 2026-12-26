@@ -97,6 +97,32 @@ class PageTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'alt="' . esc_attr( get_bloginfo( 'name' ) ) . '"', $html );
 	}
 
+	public function test_an_svg_logo_shows_its_own_url() {
+		$logo = self::factory()->attachment->create(
+			array(
+				'post_mime_type' => 'image/svg+xml',
+				'file'           => 'logo.svg',
+			)
+		);
+
+		$html = Page::render( array_merge( Settings::DEFAULTS, array( 'logo_id' => $logo ) ), Mode::MAINTENANCE );
+
+		$this->assertStringContainsString( '<img class="logo" src="' . esc_url( wp_get_attachment_url( $logo ) ) . '"', $html );
+	}
+
+	public function test_a_pdf_logo_prints_no_image() {
+		$logo = self::factory()->attachment->create(
+			array(
+				'post_mime_type' => 'application/pdf',
+				'file'           => 'logo.pdf',
+			)
+		);
+
+		$html = Page::render( array_merge( Settings::DEFAULTS, array( 'logo_id' => $logo ) ), Mode::MAINTENANCE );
+
+		$this->assertStringNotContainsStringIgnoringCase( '<img', $html );
+	}
+
 	public function test_a_background_image_covers_the_page_and_the_text_sits_on_a_panel() {
 		$image = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' );
 
