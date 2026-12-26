@@ -2,6 +2,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { submitLoginForm } from '../utils/login';
 import { securityProbe } from '../utils/debug-log';
 import { setPluginStatus } from '../utils/main-flow';
+import { wpCli } from '../utils/debug-log';
 
 // Org pain suite, security (QUALITY §3, SPEC §13): every entry point of ours refuses anonymous users,
 // subscribers and requests without a valid nonce, and nothing changes. An empty plugin has none. The
@@ -12,6 +13,7 @@ import { setPluginStatus } from '../utils/main-flow';
 const REST: string[] = [
 	'/performant-maintenance/v1',
 	'/performant-maintenance/v1/mode',
+	'/performant-maintenance/v1/check',
 	'/performant-maintenance/v1/token',
 	'/performant-maintenance/v1/settings',
 ];
@@ -41,12 +43,15 @@ test.describe( 'Org pain suite: our entry points', () => {
 		const origin = new URL( page.url() === 'about:blank' ? ( process.env.WP_BASE_URL ?? 'http://localhost:8889' ) : page.url() ).origin;
 		const routes = [
 			[ 'POST', '/mode', { mode: 'maintenance' } ],
-			[ 'POST', '/token', {} ],
+			[ 'POST', '/check', {} ],
+				[ 'POST', '/token', {} ],
 			[ 'POST', '/settings', { heading: 'Hacked' } ],
 			[ 'GET', '/settings', undefined ],
 		] as const;
 		const api = ( path: string ) => `${ origin }/?rest_route=/performant-maintenance/v1${ path }`;
 		const preview = `${ origin }/wp-admin/admin-post.php?action=perfmaint_preview`;
+		// A refused /check must neither run the loopback nor store a result.
+		const lastCheckBefore = wpCli( 'option get perfmaint_last_check --format=json' );
 
 		// Anonymous.
 		const anonymous = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
@@ -76,5 +81,7 @@ test.describe( 'Org pain suite: our entry points', () => {
 		const wrong = await page.request.fetch( api( '/mode' ), { method: 'POST', data: { mode: 'maintenance' }, headers: { 'X-WP-Nonce': 'wrong' } } );
 		expect( wrong.status(), 'administrator with a wrong REST nonce' ).toBe( 403 );
 		expect( ( await page.request.get( `${ preview }&_wpnonce=wrong` ) ).status(), 'administrator, wrong preview nonce' ).toBe( 403 );
+
+		expect( wpCli( 'option get perfmaint_last_check --format=json' ), 'refused /check changes no state' ).toBe( lastCheckBefore );
 	} );
 } );
