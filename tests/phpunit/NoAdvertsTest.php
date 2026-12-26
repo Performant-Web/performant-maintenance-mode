@@ -37,17 +37,33 @@ class NoAdvertsTest extends WP_UnitTestCase {
 		SettingsScreen::render();
 		$html = (string) ob_get_clean();
 
-		$own = wp_parse_url( home_url(), PHP_URL_HOST );
 		preg_match_all( '/\b(?:href|src)="([^"]*)"/', $html, $found );
 		$this->assertNotEmpty( $found[1] );
 		foreach ( $found[1] as $url ) {
-			$host = wp_parse_url( html_entity_decode( $url ), PHP_URL_HOST );
-			$this->assertTrue(
-				null === $host || $own === $host || str_starts_with( $url, VisitorCheck::GUIDE ) || SettingsScreen::SUPPORT_URL === $url,
-				"External URL on the screen: $url"
-			);
+			$this->assertTrue( $this->allowed( $url ), "External URL on the screen: $url" );
 		}
 		delete_option( VisitorCheck::OPTION );
+	}
+
+	public function test_the_link_allowlist_refuses_a_stray_external_link() {
+		foreach ( array( 'https://example.net/', 'https://performantweb.com/pricing/', 'https://wordpress.org/plugins/' ) as $url ) {
+			$this->assertFalse( $this->allowed( $url ), "Stray link allowed: $url" );
+		}
+		$this->assertTrue( $this->allowed( VisitorCheck::GUIDE . '#48-hours' ) );
+		$this->assertTrue( $this->allowed( SettingsScreen::SUPPORT_URL ) );
+		$this->assertTrue( $this->allowed( home_url( '/shop/' ) ) );
+		$this->assertTrue( $this->allowed( '#perfmaint-check' ) );
+	}
+
+	/**
+	 * Whether a URL found on the screen is ours: this site, a fragment, or one of the two allowed pages.
+	 *
+	 * @param string $url The href or src as written in the markup.
+	 */
+	private function allowed( string $url ): bool {
+		$own  = wp_parse_url( home_url(), PHP_URL_HOST );
+		$host = wp_parse_url( html_entity_decode( $url ), PHP_URL_HOST );
+		return null === $host || $own === $host || str_starts_with( $url, VisitorCheck::GUIDE ) || SettingsScreen::SUPPORT_URL === $url;
 	}
 
 	public function test_no_code_path_installs_plugins() {

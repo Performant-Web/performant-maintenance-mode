@@ -126,7 +126,7 @@ Free (v0.1), and there is no Pro:
    - [ ] WooCommerce's Coming soon mode also on: our screen says so and which page wins (ours).
 
 ## 9. Design
-- **Components** (CORE C5, C7, C8 and `Lifecycle` excluded): `Mode` (the state and its option), `Gate` (decides whether this request gets the page), `Bypass` (roles, private link, cookie), `OpenPaths` (the path list), `Response` (status and headers), `Page` (the HTML), `VisitorCheck` (F5), `CachePurge` (F6), `AdminBar`, `Settings`, `Admin\SettingsScreen`, `Rest`, `Cli`.
+- **Components** (CORE C5, C7, C8 and `Lifecycle` excluded): `Mode` (the state and its option), `Gate` (decides whether this request gets the page), `Bypass` (roles, private link, cookie), `OpenPaths` (the path list), `Response` (status and headers), `Page` (the HTML), `VisitorCheck` (F5), `CachePurge` (F6), `AdminBar`, `Settings`, `Admin\SettingsScreen`, `Admin\CheckSection` (the check box on that screen), `Rest`, `Cli`.
 - **When it runs:** on `template_redirect`, first; REST content routes through `rest_pre_dispatch`.
 
 | Stored | Where | Default | Removed on uninstall |

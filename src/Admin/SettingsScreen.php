@@ -119,7 +119,7 @@ final class SettingsScreen {
 		echo '<noscript><div class="notice notice-error"><p>' . esc_html__( 'This screen needs JavaScript.', 'performant-maintenance-mode' ) . '</p></div></noscript>';
 		self::notices();
 		self::switch_section();
-		self::check_section();
+		CheckSection::render();
 		echo '<div class="perfmaint-columns"><div>';
 		self::page_section( $settings );
 		echo '</div>';
@@ -135,7 +135,7 @@ final class SettingsScreen {
 	 */
 	private static function notices(): void {
 		if ( Mode::maintenance_overdue() ) {
-			echo '<div class="notice notice-warning"><p>' . esc_html__( 'Maintenance has been on for more than 48 hours. Google advises a 503 for a day or two at most. If the site will stay closed longer, switch to Coming soon.', 'performant-maintenance-mode' ) . ' ' . self::learn_link( VisitorCheck::GUIDE . '#48-hours' ) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- learn_link() escapes.
+			echo '<div class="notice notice-warning"><p>' . esc_html__( 'Maintenance has been on for more than 48 hours. Google advises a 503 for a day or two at most. If the site will stay closed longer, switch to Coming soon.', 'performant-maintenance-mode' ) . ' ' . CheckSection::learn_link( VisitorCheck::GUIDE . '#48-hours' ) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- learn_link() escapes.
 		}
 		if ( class_exists( 'WooCommerce' ) && 'yes' === get_option( 'woocommerce_coming_soon' ) ) {
 			echo '<div class="notice notice-info"><p>' . esc_html__( "WooCommerce's Coming soon mode is also on. While this plugin shows its page, visitors see ours.", 'performant-maintenance-mode' ) . '</p></div>';
@@ -159,56 +159,6 @@ final class SettingsScreen {
 		echo '</fieldset>';
 		self::save_button( __( 'Save mode', 'performant-maintenance-mode' ), 'mode' );
 		echo '</form>';
-	}
-
-	/**
-	 * What visitors see: the last result and the check button. The script fills the box after a check.
-	 */
-	private static function check_section(): void {
-		$last  = VisitorCheck::last();
-		$class = 'perfmaint-result';
-		$inner = '<p>' . esc_html__( 'Not checked yet.', 'performant-maintenance-mode' ) . '</p>';
-
-		if ( $last ) {
-			$message = VisitorCheck::message( $last );
-			$class  .= ' notice inline notice-' . self::notice_type( (string) ( $last['result'] ?? '' ) );
-			$inner   = '<p><strong>' . esc_html( $message['title'] ) . '</strong></p>';
-			if ( '' !== $message['help'] ) {
-				$inner .= '<p>' . esc_html( $message['help'] ) . '</p>';
-			}
-			if ( '' !== $message['learn'] ) {
-				$inner .= '<p>' . self::learn_link( $message['learn'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- learn_link() escapes.
-			}
-			/* translators: %s: how long ago, like "5 minutes". */
-			$inner .= '<p class="description">' . esc_html( sprintf( __( 'Checked %s ago.', 'performant-maintenance-mode' ), human_time_diff( (int) ( $last['checked_at'] ?? time() ) ) ) ) . '</p>';
-		}
-
-		echo '<div id="perfmaint-check"><h2>' . esc_html__( 'What visitors see', 'performant-maintenance-mode' ) . '</h2>';
-		echo '<div class="' . esc_attr( $class ) . '" role="status" aria-live="polite">' . $inner . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built above from escaped parts.
-		echo '<p><button type="button" class="button" id="perfmaint-check-button">' . esc_html__( 'Check what visitors see', 'performant-maintenance-mode' ) . '</button><span class="spinner"></span></p></div>';
-	}
-
-	/**
-	 * A "Learn more" link to a guide anchor; opens in a new tab without giving the guide a handle on this page.
-	 *
-	 * @param string $url The guide address with its anchor.
-	 * @return string
-	 */
-	private static function learn_link( string $url ): string {
-		return '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html__( 'Learn more', 'performant-maintenance-mode' ) . '</a>';
-	}
-
-	/**
-	 * The notice colour for a result.
-	 *
-	 * @param string $result One of the VisitorCheck results.
-	 * @return string
-	 */
-	private static function notice_type( string $result ): string {
-		if ( VisitorCheck::WORKING === $result ) {
-			return 'success';
-		}
-		return VisitorCheck::COULD_NOT_CHECK === $result ? 'error' : 'warning';
 	}
 
 	/**
