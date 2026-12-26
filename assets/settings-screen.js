@@ -19,6 +19,8 @@
 	async function send( form, request, onDone ) {
 		const button = $1( 'button[type="submit"]', form );
 		const spinner = $1( '.spinner', form );
+		// Disabling the focused button drops focus to the page; a keyboard user gets it back after the save.
+		const hadFocus = button.ownerDocument.activeElement === button;
 		clearErrors( form );
 		status( form, '' );
 		button.disabled = true;
@@ -40,6 +42,10 @@
 		}
 		button.disabled = false;
 		spinner.classList.remove( 'is-active' );
+		const active = button.ownerDocument.activeElement;
+		if ( hadFocus && ( ! active || active === button.ownerDocument.body ) ) {
+			button.focus();
+		}
 	}
 
 	function post( path, data ) {

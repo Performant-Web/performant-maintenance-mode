@@ -30,6 +30,7 @@ Paste the block from Settings → Maintenance Mode → Diagnostics (or Tools →
 == Changelog ==
 
 = 0.1.0 =
+* Settings → Maintenance Mode: after saving with the keyboard, focus stays on the Save button instead of going back to the top of the page.
 * Multisite: each site has its own switch; a site added to a network-active plugin gets its settings when it is created.
 * Copy diagnostics: a block to paste into a support request, on the settings screen and in Site Health → Info.
 * Settings → Maintenance Mode: problems and the 48-hour warning link to a "Learn more" guide; the diagnostics block links to the support forum.
