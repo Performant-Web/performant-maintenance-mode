@@ -10,6 +10,7 @@ namespace Performant\MaintenanceMode\Tests;
 use Performant\MaintenanceMode\Bypass;
 use Performant\MaintenanceMode\Mode;
 use Performant\MaintenanceMode\Settings;
+use Performant\MaintenanceMode\VisitorCheck;
 use WP_REST_Request;
 use WP_REST_Server;
 use WP_UnitTestCase;
@@ -132,6 +133,8 @@ class RestTest extends WP_UnitTestCase {
 		$this->assertSame( 'could_not_check', $response->get_data()['result'] );
 		$this->assertNotSame( '', $response->get_data()['message']['title'] );
 		$this->assertArrayHasKey( 'help', $response->get_data()['message'] );
+		$this->assertArrayHasKey( 'learn', $response->get_data()['message'] );
+		$this->assertSame( VisitorCheck::GUIDE . '#could-not-check', $response->get_data()['message']['learn'], 'The script reads message.learn for the link.' );
 	}
 
 	public function test_check_is_refused_to_an_editor_and_a_signed_out_visitor() {
