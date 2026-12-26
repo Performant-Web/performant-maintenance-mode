@@ -23,9 +23,14 @@ Under "What visitors see", press "Check what visitors see". The plugin asks your
 
 Yes, with WP-CLI: `wp performant-maintenance on` (add `--mode=coming-soon` for the coming soon page), `wp performant-maintenance off`, `wp performant-maintenance status` and `wp performant-maintenance check`. `on` and `off` check what visitors see afterwards. `status` exits 0 when the site is live and 1 when the page is on. `check` exits 0 when visitors get the right thing and 1 otherwise. On multisite, use `--url` to pick the site.
 
+= How do I get help? =
+
+Paste the block from Settings → Maintenance Mode → Diagnostics (or Tools → Site Health → Info) into the support forum. It holds no passwords, private link, page text or email addresses, and nothing is sent from your site.
+
 == Changelog ==
 
 = 0.1.0 =
+* Copy diagnostics: a block to paste into a support request, on the settings screen and in Site Health → Info.
 * WP-CLI: `wp performant-maintenance on`, `off`, `status` and `check`.
 * In development.
 * The admin bar shows "Maintenance is on" (or "Coming soon is on") to people who can turn it off, only while the site is off.

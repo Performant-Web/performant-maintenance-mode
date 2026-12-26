@@ -33,6 +33,7 @@ final class Plugin {
 		Gate::register();
 		AdminBar::register();
 		Cli::register();
+		Diagnostics::register();
 		CachePurge::register();
 		OpenPaths::register();
 		Rest::register();
