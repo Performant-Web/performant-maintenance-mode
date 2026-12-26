@@ -31,6 +31,9 @@ final class Plugin {
 		self::$booted = true;
 
 		Gate::register();
+		if ( is_multisite() ) {
+			Lifecycle::register();
+		}
 		AdminBar::register();
 		Cli::register();
 		Diagnostics::register();

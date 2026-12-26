@@ -16,6 +16,40 @@ final class Lifecycle {
 	public const LAST_CHECK = 'perfmaint_last_check';
 
 	/**
+	 * Hooks for a multisite network: a site created later must get its settings too (SPEC §11).
+	 */
+	public static function register(): void {
+		// Priority 11 runs after core has created the new site's tables.
+		add_action( 'wp_initialize_site', array( self::class, 'on_new_site' ), 11 );
+	}
+
+	/**
+	 * A new site on a network-active plugin gets its settings, as a network activation would give it.
+	 *
+	 * @param \WP_Site $site The site that was just created.
+	 */
+	public static function on_new_site( \WP_Site $site ): void {
+		if ( ! self::is_network_active() ) {
+			return;
+		}
+
+		switch_to_blog( (int) $site->id );
+		self::activate();
+		restore_current_blog();
+	}
+
+	/**
+	 * Whether the plugin is network-activated. The admin helper is loaded only when this is called outside wp-admin.
+	 */
+	private static function is_network_active(): bool {
+		if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		return is_plugin_active_for_network( plugin_basename( PERFMAINT_FILE ) );
+	}
+
+	/**
 	 * Activation hook. On a network activation each site gets its own settings (SPEC §11).
 	 *
 	 * @param bool $network_wide Whether the plugin was network-activated.
