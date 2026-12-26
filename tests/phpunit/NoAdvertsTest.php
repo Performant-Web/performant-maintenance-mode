@@ -8,7 +8,9 @@
 namespace Performant\MaintenanceMode\Tests;
 
 use Performant\MaintenanceMode\Admin\SettingsScreen;
+use Performant\MaintenanceMode\Mode;
 use Performant\MaintenanceMode\Settings;
+use Performant\MaintenanceMode\VisitorCheck;
 use WP_UnitTestCase;
 
 /**
@@ -16,8 +18,20 @@ use WP_UnitTestCase;
  */
 class NoAdvertsTest extends WP_UnitTestCase {
 
-	public function test_the_screen_links_only_to_this_site() {
+	public function test_the_screen_links_only_to_this_site_and_our_two_pages() {
 		delete_option( Settings::OPTION );
+		update_option(
+			VisitorCheck::OPTION,
+			array(
+				'result'     => VisitorCheck::SITE_SHOWING,
+				'mode'       => Mode::MAINTENANCE,
+				'status'     => 200,
+				'caches'     => array(),
+				'checked_at' => time(),
+			),
+			false
+		);
+		Settings::write_reserved( array( 'switched_on_at' => time() - 48 * HOUR_IN_SECONDS ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		ob_start();
 		SettingsScreen::render();
@@ -28,8 +42,12 @@ class NoAdvertsTest extends WP_UnitTestCase {
 		$this->assertNotEmpty( $found[1] );
 		foreach ( $found[1] as $url ) {
 			$host = wp_parse_url( html_entity_decode( $url ), PHP_URL_HOST );
-			$this->assertTrue( null === $host || $own === $host, "External URL on the screen: $url" );
+			$this->assertTrue(
+				null === $host || $own === $host || str_starts_with( $url, VisitorCheck::GUIDE ) || SettingsScreen::SUPPORT_URL === $url,
+				"External URL on the screen: $url"
+			);
 		}
+		delete_option( VisitorCheck::OPTION );
 	}
 
 	public function test_no_code_path_installs_plugins() {

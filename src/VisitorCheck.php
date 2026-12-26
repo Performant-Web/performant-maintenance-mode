@@ -22,6 +22,11 @@ final class VisitorCheck {
 	public const COULD_NOT_CHECK = 'could_not_check';
 
 	/**
+	 * The guide each problem's "Learn more" link goes to (design-guidance 14). One address, one anchor per problem.
+	 */
+	public const GUIDE = 'https://performantweb.com/guides/maintenance-mode/';
+
+	/**
 	 * Make the request, classify the answer, store and return it.
 	 *
 	 * @return array<string, mixed>
@@ -97,7 +102,7 @@ final class VisitorCheck {
 	 * The words for a result, shared by the screen's PHP and script (SPEC F5). Plain text; the caller escapes it.
 	 *
 	 * @param array<string, mixed> $result A stored or fresh result.
-	 * @return array{title: string, help: string}
+	 * @return array{title: string, help: string, learn: string}
 	 */
 	public static function message( array $result ): array {
 		$kind   = (string) ( $result['result'] ?? self::COULD_NOT_CHECK );
@@ -110,24 +115,28 @@ final class VisitorCheck {
 				/* translators: %d: HTTP status code. */
 				'title' => sprintf( $live ? __( 'Visitors see your site (status %d).', 'performant-maintenance-mode' ) : __( 'Visitors get this page (status %d).', 'performant-maintenance-mode' ), $status ),
 				'help'  => '',
+				'learn' => '',
 			);
 		}
 		if ( self::SITE_SHOWING === $kind ) {
 			return array(
 				'title' => __( 'Visitors still see your site, not this page. A page cache is keeping the old copy.', 'performant-maintenance-mode' ),
 				'help'  => self::cache_help( $caches ),
+				'learn' => self::GUIDE . '#site-showing',
 			);
 		}
 		if ( self::PAGE_SHOWING === $kind ) {
 			return array(
 				'title' => __( 'Your site is live, but visitors still get this page. A page cache is keeping it.', 'performant-maintenance-mode' ),
 				'help'  => self::cache_help( $caches ),
+				'learn' => self::GUIDE . '#page-showing',
 			);
 		}
 		return array(
 			/* translators: %s: why the check failed. */
 			'title' => sprintf( __( "Couldn't check what visitors see: %s.", 'performant-maintenance-mode' ), (string) ( $result['cause'] ?? '' ) ),
 			'help'  => __( 'Your change is saved. To check by hand, open your site in a private browser window.', 'performant-maintenance-mode' ),
+			'learn' => self::GUIDE . '#could-not-check',
 		);
 	}
 

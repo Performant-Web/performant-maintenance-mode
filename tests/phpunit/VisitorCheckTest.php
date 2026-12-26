@@ -153,4 +153,12 @@ class VisitorCheckTest extends WP_UnitTestCase {
 			$this->assertDoesNotMatchRegularExpression( '#https?://#', $m['title'] . $m['help'] );
 		}
 	}
+
+	public function test_each_problem_links_to_its_guide_anchor_and_working_does_not() {
+		$guide = 'https://performantweb.com/guides/maintenance-mode/';
+		$this->assertSame( '', $this->msg( 'working', Mode::MAINTENANCE, 503 )['learn'] );
+		$this->assertSame( $guide . '#site-showing', $this->msg( 'site_showing', Mode::MAINTENANCE, 200 )['learn'] );
+		$this->assertSame( $guide . '#page-showing', $this->msg( 'page_showing', Mode::LIVE, 503 )['learn'] );
+		$this->assertSame( $guide . '#could-not-check', $this->msg( 'could_not_check', Mode::LIVE, 0, array(), 'x' )['learn'] );
+	}
 }
