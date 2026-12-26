@@ -81,8 +81,8 @@ final class Diagnostics {
 				'Text'                    => $s['text'] ? 'set' : 'default',
 				'Logo'                    => $s['logo_id'] ? 'set' : 'default',
 				'Background image'        => $s['background_id'] ? 'set' : 'default',
-				'Background colour'       => sanitize_hex_color( (string) $s['background_color'] ) ?? 'default',
-				'Accent colour'           => sanitize_hex_color( (string) $s['accent_color'] ) ?? 'default',
+				'Background colour'       => self::colour_or_default( $s['background_color'] ),
+				'Accent colour'           => self::colour_or_default( $s['accent_color'] ),
 				'Sign in link'            => $s['sign_in_link'] ? 'yes' : 'no',
 				'Keep data'               => $s['keep_data'] ? 'yes' : 'no',
 				'Caches found'            => self::list_or_none( CachePurge::active() ),
@@ -91,6 +91,19 @@ final class Diagnostics {
 				'Problems'                => self::problems(),
 			)
 		);
+	}
+
+	/**
+	 * A saved colour as its hex value, or 'default' when nothing valid is saved.
+	 *
+	 * Empty input gives '' rather than null, so the test is on truthiness.
+	 *
+	 * @param mixed $value The stored colour.
+	 * @return string
+	 */
+	private static function colour_or_default( $value ): string {
+		$hex = sanitize_hex_color( (string) $value );
+		return $hex ? $hex : 'default';
 	}
 
 	/**

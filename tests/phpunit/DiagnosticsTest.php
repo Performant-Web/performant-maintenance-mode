@@ -81,6 +81,50 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Maintenance has been on for more than 48 hours.', Diagnostics::lines()['Problems'] );
 	}
 
+	public function test_fresh_site_shows_default_for_both_colours() {
+		$lines = Diagnostics::lines();
+		$this->assertSame( 'default', $lines['Background colour'] );
+		$this->assertSame( 'default', $lines['Accent colour'] );
+	}
+
+	public function test_saved_colours_show_their_hex_value() {
+		Settings::update(
+			array(
+				'background_color' => '#112233',
+				'accent_color'     => '#abcdef',
+			)
+		);
+		$lines = Diagnostics::lines();
+		$this->assertSame( '#112233', $lines['Background colour'] );
+		$this->assertSame( '#abcdef', $lines['Accent colour'] );
+	}
+
+	public function test_site_health_colour_fields_match_the_copy_block() {
+		Settings::update(
+			array(
+				'background_color' => '#112233',
+				'accent_color'     => '#abcdef',
+			)
+		);
+		set_current_screen( 'site-health' );
+		$fields = Diagnostics::site_health( array() )['performant-maintenance-mode']['fields'];
+		$lines  = Diagnostics::lines();
+
+		$this->assertSame( $lines['Background colour'], $fields['backgroundcolour']['value'] );
+		$this->assertSame( $lines['Accent colour'], $fields['accentcolour']['value'] );
+
+		Settings::update(
+			array(
+				'background_color' => '',
+				'accent_color'     => '',
+			)
+		);
+		set_current_screen( 'site-health' );
+		$fields = Diagnostics::site_health( array() )['performant-maintenance-mode']['fields'];
+		$this->assertSame( 'default', $fields['backgroundcolour']['value'] );
+		$this->assertSame( 'default', $fields['accentcolour']['value'] );
+	}
+
 	public function test_site_health_section_only_in_admin() {
 		set_current_screen( 'site-health' );
 		$this->assertTrue( is_admin() );
