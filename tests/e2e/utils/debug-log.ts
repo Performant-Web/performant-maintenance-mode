@@ -115,3 +115,27 @@ export function securityProbe( action: 'on' | 'off' ): void {
 			: 'rm -f wp-content/mu-plugins/perfmaint-security-probe.php'
 	);
 }
+
+/** Test-only translation fixture (tests/e2e/fixtures/gettext-de.php, QUALITY §3 textdomain.spec): `on` copies it into mu-plugins, `off` removes it. */
+export function germanStrings( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-maintenance-mode/tests/e2e/fixtures/gettext-de.php wp-content/mu-plugins/perfmaint-gettext-de.php'
+			: 'rm -f wp-content/mu-plugins/perfmaint-gettext-de.php'
+	);
+}
+
+/** Test-only mail logger (tests/e2e/fixtures/mail-logger.php, QUALITY §3 no-email.spec): `on` copies it into mu-plugins with an empty log, `off` removes it and its log. */
+export function mailLogger( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-maintenance-mode/tests/e2e/fixtures/mail-logger.php wp-content/mu-plugins/perfmaint-mail.php && rm -f wp-content/perfmaint-mail.jsonl'
+			: 'rm -f wp-content/mu-plugins/perfmaint-mail.php wp-content/perfmaint-mail.jsonl'
+	);
+}
+
+/** The wp_mail() calls the logger has seen so far, one line each, then emptied. */
+export function mailCalls(): string[] {
+	const lines = testsCli( 'cat wp-content/perfmaint-mail.jsonl 2>/dev/null || true; rm -f wp-content/perfmaint-mail.jsonl' );
+	return lines.split( '\n' ).filter( ( line ) => line.trim() );
+}
