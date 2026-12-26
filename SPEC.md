@@ -67,6 +67,7 @@ WooCommerce has its own [Coming soon mode](https://woocommerce.com/document/wooc
 | Login form on the page | later; a "Sign in" link instead | F3 |
 | Google Analytics on the page | not doing | It would send visitors' data to another company |
 | Drag-and-drop builder | not doing | It is the complaint (P2) |
+| Login form on the page (the "later" row above) | **v0.2**, a form that posts to this site's own `wp-login.php` | F10 |
 
 ## 5. Search keywords
 
@@ -103,6 +104,14 @@ Free (v0.1), and there is no Pro:
 
 **Not doing in v0.1, and why:** schedules and countdowns (a page that turns itself off at the wrong time is worse than a click; from requests); email signup (stores personal data); network-wide switch on multisite (each site has its own).
 
+### v0.2 scope
+Written from the "later" lines above: the login-form row of §4 and the schedules in the "Not doing in v0.1" line. Still free; no Pro. The v0.1 text above is unchanged.
+
+- **F10 Sign-in form on the page (v0.2).** A setting, off by default: "Show a sign-in form on the page". When on, it replaces the optional "Sign in" link of F3: username, password, a "Remember me" box and a button, in a form that posts to this site's own `wp-login.php`, with `redirect_to` set to the site's home. Nothing is stored and nothing leaves the site (§6.3 holds: it is a same-site form, and the page still has no script). Empty, error and permission states are in §8 flow 8.
+- **F11 Schedule (v0.2).** Two optional fields, "Page on from" and "Page on until", in the site's time zone. The chosen mode (F1) is shown only inside that window: before the start and after the end the visitor gets the site. When an end time is set, the page says "Expected back: <date and time>" (a line of text, no script) and `Retry-After` is the seconds until that time instead of the default hour (never below 60). The screen says whether the page is waiting, showing until a time, or ended. Because no page-cache plugin knows when a window opens or closes, a one-time WP-Cron event at each boundary clears the caches of F6 and fires `perfmaint_mode_changed`. Leaving both fields empty is exactly v0.1: nothing changes and nothing extra runs.
+
+**Not in v0.2** (each is a line under "Decisions for Mike" in the PR, not written as a feature): a live ticking countdown (it needs a script, against §10); email signup (stores personal data); a network-wide switch on multisite (a network option and a change to uninstall); the 48-hour warning is unchanged and still counts from the switch, not from a window start.
+
 ## 8. User flows and acceptance criteria
 1. **Turn on maintenance**
    - [ ] Given a live site, when an administrator picks Maintenance and saves, then a signed-out request for `/` and for any post gets our page, status 503, `Retry-After: 3600` and `Cache-Control: no-store`.
@@ -124,16 +133,37 @@ Free (v0.1), and there is no Pro:
    - [ ] Heading and text emptied: the defaults show. A deleted logo: no broken image.
    - [ ] Without `manage_options`: no menu, no admin-bar item, and REST answers 403.
    - [ ] WooCommerce's Coming soon mode also on: our screen says so and which page wins (ours).
+8. **Sign-in form on the page (v0.2)**
+   - [ ] Given the setting is on and the page is showing, when a signed-out visitor loads `/`, then the HTML holds one form with `action` equal to this site's `wp-login.php` URL, fields `log`, `pwd` and `rememberme`, a `redirect_to` of the home URL, a label for each field, and no `<script>` and no request to another site.
+   - [ ] Given the setting is off, then the page shows the "Sign in" link of F3 if that is on, and no form.
+   - [ ] Given a wrong password is sent, then WordPress's own login screen answers with its error; our page stores nothing and keeps no count.
+   - [ ] Given the page is off (Live, or the bypass applies), then the form is not rendered and no code for it runs.
+   - [ ] Given the page with the form, then it is still at most 10 KB without images (§10).
+   - [ ] Without `manage_options`, the setting cannot be changed: REST answers 403.
+9. **Schedule (v0.2)**
+   - [ ] Given Maintenance is chosen and "on from" is in the future, when a signed-out visitor loads `/`, then the site answers 200 and the screen says "Waiting: starts <time>".
+   - [ ] Given the window has opened, then the page answers 503 with `Retry-After` equal to the seconds until the end (at least 60), and the page shows "Expected back: <time>" in the site's time zone and language.
+   - [ ] Given the end has passed, then the site answers 200, the screen says "Ended <time>", and the admin bar item is gone.
+   - [ ] Given only an end time, the page is on from the save until then; given only a start time, from then until it is switched off by hand.
+   - [ ] Given an end at or before the start, then the save fails with `perfmaint_bad_schedule` (400), nothing is stored, and the screen says which field to fix.
+   - [ ] Given a boundary passes, then one cron event clears the caches and fires `perfmaint_mode_changed( $new, $old )` once; saving again replaces the events rather than adding more, and deactivating the plugin removes them.
+   - [ ] Given WP-Cron is disabled (`DISABLE_WP_CRON`), then the screen warns that caches will not be cleared at the boundary, with a Learn more link; the window itself still works because it is judged on each request.
+   - [ ] Given Live is chosen, then the schedule is ignored and a page load reads no more than the one autoloaded option (§6.8).
+   - [ ] `wp performant-maintenance status` reports the effective state (exit 1 only while the page is really on); `on` and `off` clear the schedule fields after saying so.
+   - [ ] Empty: both fields blank gives v0.1 behaviour. Without `manage_options`: no fields, and REST answers 403.
 
 ## 9. Design
 - **Components** (CORE C5, C7, C8 and `Lifecycle` excluded): `Mode` (the state and its option), `Gate` (decides whether this request gets the page), `Bypass` (roles, private link, cookie), `OpenPaths` (the path list), `Response` (status and headers), `Page` (the HTML), `VisitorCheck` (F5), `CachePurge` (F6), `AdminBar`, `Settings`, `Admin\SettingsScreen`, `Admin\CheckSection` (the check box on that screen), `Rest`, `Cli`.
 - **When it runs:** on `template_redirect`, first; REST content routes through `rest_pre_dispatch`.
+- **v0.2 components:** `Page\LoginForm` (F10: the form's HTML, called by `Page` only when the setting is on and the page is showing) and `Schedule` (F11: given the stored window and the time, says waiting, active or ended, and the seconds to the end; schedules and clears the boundary events; `Mode` asks it, `Gate` and `Response` use the answer). Both are new in this file's list; v0.1 components do not change names.
 
 | Stored | Where | Default | Removed on uninstall |
 | --- | --- | --- | --- |
 | Mode, page text, colours, roles, paths, token, time switched on | one option `perfmaint_settings`, autoloaded, under 4 KB | Live | yes, unless "keep data" |
 | Last check result | option `perfmaint_last_check`, not autoloaded | none | yes |
 | Bypass cookie `perfmaint_pass` | the visitor's browser, 7 days | only after the private link is opened | expires |
+
+**v0.2 additions:** inside the same `perfmaint_settings` option (still under the 4,096-byte limit above): `login_form` (bool, default off), `window_start` and `window_end` (UTC timestamps, default none). No new option, no personal data. Two single WP-Cron events (`perfmaint_schedule_boundary`) exist only while a window is set. The admin screen adds, to the v0.1 states: schedule empty, waiting, active until a time, ended, invalid (end not after start), cron disabled warning. Roles: only `manage_options`.
 
 - **Storage budget:** `Settings::update()` refuses a save whose stored option would be over 4,096 bytes, with `perfmaint_too_large` (400), and stores nothing; the 200-character path and 50-path caps still apply.
 - **REST:** `POST /mode`, `POST /check`, `POST /token`, `GET/POST /settings`; all `manage_options` with the REST nonce.
@@ -147,6 +177,8 @@ Free (v0.1), and there is no Pro:
 | `VisitorCheck`, `CachePurge` | 1, 2, 6 | administrator |
 | `Settings`, `SettingsScreen`, `Rest`, `AdminBar` | 1, 4, 7 | administrator, editor |
 | `Cli` | 1, 2, 6 | shell |
+| `Page\LoginForm` (v0.2) | 8 | signed out, administrator |
+| `Schedule` (v0.2) | 9 | administrator, signed out, shell |
 
 ## 10. Performance budget
 
@@ -156,6 +188,9 @@ Free (v0.1), and there is no Pro:
 | Our page | one response, at most 10 KB of HTML and styles without images, no script | PHPUnit and Playwright |
 | Our admin screen | at most 5 queries of our own | PHPUnit |
 | A switch | the check is one request to our own site, 10 s at most, after the save | PHPUnit with `pre_http_request` |
+| Sign-in form (v0.2) | at most 1.5 KB added to our page, inside the 10 KB above, no script | PHPUnit and Playwright |
+| Schedule, front end (v0.2) | +0 queries and 0 bytes while off or with no window; with a window, one comparison of two integers from the option already read | PR gate and PHPUnit |
+| Schedule, boundary (v0.2) | one cron event per boundary, not run on a page load of ours; the cache clear is F6's | PHPUnit |
 
 ## 11. Compatibility
 - WordPress oldest-supported, most common and newest; single and multisite (per site).
@@ -175,12 +210,17 @@ Free (v0.1), and there is no Pro:
 | Flow 4 | `tests/phpunit/BypassTest.php`, `tests/e2e/private-link.spec.ts` | Old links stop working |
 | Flow 5, §6.4–6.6 | `tests/phpunit/OpenRoutesTest.php` | Each address answers as usual |
 | §6.8 | the front-end query budget in `bin/check` | +0 |
+| Flow 8 (v0.2) | `tests/phpunit/LoginFormTest.php`, `tests/e2e/login-form.spec.ts` | The form posts to the site's own login, has labels, no script, no outside request; absent when off |
+| Flow 9 (v0.2) | `tests/phpunit/ScheduleTest.php`, `tests/e2e/schedule.spec.ts` | Waiting, active and ended give 200, 503 with the right `Retry-After`, then 200; bad window refused; events replaced and removed |
+| Flow 9, §6.8 (v0.2) | the front-end query budget in `bin/check` | +0 with Live and with a window set |
+| Flow 9 on the command line (v0.2) | `tests/phpunit/CliTest.php` | `status` exit code follows the effective state |
 
 Edge cases: WordPress in a subfolder; plain permalinks; a site whose home page is excluded; a logo in SVG; right-to-left; keyboard only and axe in light and dark.
 
 ## 13. Privacy, security and outside connections
 - **Outside connections: none.** The check calls the site's own address.
 - No personal data stored. One cookie, only for someone who opens the private link.
+- **v0.2:** still no outside connections and no new personal data. The sign-in form sends the visitor's username and password only to this site's own `wp-login.php`; our code never reads, stores or logs them. Schedule times are site settings, not personal data. Time fields are parsed as dates and refused if invalid; "Expected back" is escaped on output.
 - The token is 32 random characters, compared with `hash_equals`. Text is limited to the allowed tags and escaped on output. The path list is matched as text, never as a pattern.
 
 ## 14. Install, upgrade, deactivate, uninstall
@@ -188,6 +228,8 @@ Activation changes nothing for visitors. Deactivation: the site is live at once;
 
 ## 15. Open questions
 1. "The only one that shows what visitors get": install the four plugins above and look, before it goes in public copy. (The lead, before the readme.)
+2. **(v0.2)** Whether login-protection plugins (which watch `wp-login.php`) treat a form posted from our page the same as one from the login screen. Not known from this file; test with one such plugin installed before v0.2 ships.
+3. **(v0.2)** Whether a site with `DISABLE_WP_CRON` and a real server cron runs our boundary events on time. Not known from this file; the screen's warning covers the doubtful case.
 
 **Decided** (2026-12-17):
 1. **All free, no Pro version.** It's small, and free is the point.
