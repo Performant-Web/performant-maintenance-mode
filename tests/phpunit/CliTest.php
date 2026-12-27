@@ -9,6 +9,7 @@ namespace Performant\MaintenanceMode\Tests;
 
 use Performant\MaintenanceMode\Cli;
 use Performant\MaintenanceMode\Mode;
+use Performant\MaintenanceMode\Schedule;
 use Performant\MaintenanceMode\Settings;
 use Performant\MaintenanceMode\VisitorCheck;
 use WP_Error;
@@ -159,5 +160,113 @@ class CliTest extends WP_UnitTestCase {
 		$this->assertSame( 1, Cli::do_status()['code'] );
 		$this->assertSame( 0, Cli::do_off()['code'] );
 		$this->assertSame( Mode::LIVE, Mode::current() );
+	}
+
+	/**
+	 * Save a window; 0 leaves that boundary unset.
+	 *
+	 * @param int $start Unix time, or 0.
+	 * @param int $end   Unix time, or 0.
+	 */
+	private function window( int $start, int $end ): void {
+		Settings::update(
+			array(
+				'window_start' => Schedule::format( $start ),
+				'window_end'   => Schedule::format( $end ),
+			)
+		);
+	}
+
+	/**
+	 * A Unix time as status and the schedule lines print it.
+	 *
+	 * @param int $timestamp Unix time.
+	 */
+	private function local( int $timestamp ): string {
+		return wp_date( 'Y-m-d H:i T', $timestamp, wp_timezone() );
+	}
+
+	public function test_status_exit_code_and_schedule_line_follow_the_window(): void {
+		Mode::set( Mode::MAINTENANCE );
+		$now = time();
+
+		$this->window( $now + HOUR_IN_SECONDS, 0 );
+		$start   = (int) Settings::get()['window_start'];
+		$waiting = Cli::do_status();
+		$this->assertSame( 0, $waiting['code'] );
+		$this->assertStringContainsString( 'Schedule: waiting, starts ' . $this->local( $start ), $this->text( $waiting ) );
+
+		$this->window( $now - HOUR_IN_SECONDS, $now + HOUR_IN_SECONDS );
+		$end    = (int) Settings::get()['window_end'];
+		$active = Cli::do_status();
+		$this->assertSame( 1, $active['code'] );
+		$this->assertStringContainsString( 'Schedule: on until ' . $this->local( $end ), $this->text( $active ) );
+
+		$this->window( $now - HOUR_IN_SECONDS, 0 );
+		$this->assertStringContainsString( 'Schedule: on, no end set', $this->text( Cli::do_status() ) );
+
+		$this->window( $now - 2 * HOUR_IN_SECONDS, $now - 60 );
+		$end   = (int) Settings::get()['window_end'];
+		$ended = Cli::do_status();
+		$this->assertSame( 0, $ended['code'] );
+		$this->assertStringContainsString( 'Schedule: ended ' . $this->local( $end ), $this->text( $ended ) );
+	}
+
+	public function test_status_has_no_schedule_line_without_a_window(): void {
+		Mode::set( Mode::MAINTENANCE );
+		$this->assertStringNotContainsString( 'Schedule:', $this->text( Cli::do_status() ) );
+	}
+
+	public function test_on_clears_a_window_after_saying_so(): void {
+		$this->answer( 200 );
+		$now = time();
+		$this->window( $now + HOUR_IN_SECONDS, $now + 2 * HOUR_IN_SECONDS );
+		$start = (int) Settings::get()['window_start'];
+		$end   = (int) Settings::get()['window_end'];
+		$this->assertNotFalse( wp_next_scheduled( Schedule::HOOK, array( $start ) ) );
+
+		$a = Cli::do_on( 'maintenance' );
+		$this->assertSame( 'warning', $a['lines'][0][0] );
+		$this->assertStringContainsString( 'was cleared.', $a['lines'][0][1] );
+		$this->assertSame( 'success', $a['lines'][1][0] );
+		$this->assertSame( 0, (int) Settings::get()['window_start'] );
+		$this->assertSame( 0, (int) Settings::get()['window_end'] );
+		$this->assertFalse( wp_next_scheduled( Schedule::HOOK, array( $start ) ) );
+		$this->assertFalse( wp_next_scheduled( Schedule::HOOK, array( $end ) ) );
+		$this->assertSame( Mode::MAINTENANCE, Mode::current() );
+		$this->assertSame( 0, $a['code'] );
+	}
+
+	public function test_off_clears_a_window_after_saying_so(): void {
+		$this->answer( 200 );
+		Mode::set( Mode::MAINTENANCE );
+		$now = time();
+		$this->window( $now + HOUR_IN_SECONDS, $now + 2 * HOUR_IN_SECONDS );
+		$start = (int) Settings::get()['window_start'];
+
+		$a = Cli::do_off();
+		$this->assertSame( 'warning', $a['lines'][0][0] );
+		$this->assertSame( 'success', $a['lines'][1][0] );
+		$this->assertSame( 0, (int) Settings::get()['window_start'] );
+		$this->assertSame( 0, (int) Settings::get()['window_end'] );
+		$this->assertFalse( wp_next_scheduled( Schedule::HOOK, array( $start ) ) );
+		$this->assertSame( Mode::LIVE, Mode::current() );
+	}
+
+	public function test_on_and_off_without_a_window_print_no_warning(): void {
+		$this->answer( 200 );
+		$this->assertStringNotContainsString( 'was cleared', $this->text( Cli::do_on( 'maintenance' ) ) );
+		$this->assertStringNotContainsString( 'was cleared', $this->text( Cli::do_off() ) );
+	}
+
+	public function test_a_bad_mode_keeps_the_window(): void {
+		$this->answer( 200 );
+		$now = time();
+		$this->window( $now + HOUR_IN_SECONDS, $now + 2 * HOUR_IN_SECONDS );
+		$start = (int) Settings::get()['window_start'];
+
+		$a = Cli::do_on( 'closed' );
+		$this->assertSame( 1, $a['code'] );
+		$this->assertSame( $start, (int) Settings::get()['window_start'] );
 	}
 }
