@@ -125,6 +125,15 @@ export function germanStrings( action: 'on' | 'off' ): void {
 	);
 }
 
+/** Test-only right-to-left fixture (tests/e2e/fixtures/rtl.php): `on` copies it into mu-plugins, `off` removes it. */
+export function rtlFixture( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-maintenance-mode/tests/e2e/fixtures/rtl.php wp-content/mu-plugins/perfmaint-rtl.php'
+			: 'rm -f wp-content/mu-plugins/perfmaint-rtl.php'
+	);
+}
+
 /** Test-only mail logger (tests/e2e/fixtures/mail-logger.php, QUALITY §3 no-email.spec): `on` copies it into mu-plugins with an empty log, `off` removes it and its log. */
 export function mailLogger( action: 'on' | 'off' ): void {
 	testsCli(
