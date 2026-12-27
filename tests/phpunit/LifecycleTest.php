@@ -9,6 +9,7 @@ namespace Performant\MaintenanceMode\Tests;
 
 use Performant\MaintenanceMode\Lifecycle;
 use Performant\MaintenanceMode\Mode;
+use Performant\MaintenanceMode\Schedule;
 use Performant\MaintenanceMode\Settings;
 use WP_UnitTestCase;
 
@@ -192,5 +193,43 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertFalse( get_blog_option( $first, Settings::OPTION, false ) );
 		$this->assertFalse( get_blog_option( $second, Settings::OPTION, false ) );
 		$this->assertFalse( get_blog_option( $second, self::LAST_CHECK, false ) );
+	}
+
+	public function test_deactivation_removes_the_boundary_events() {
+		wp_schedule_single_event( time() + 3600, Schedule::HOOK, array( time() + 3600 ) );
+
+		Lifecycle::on_deactivate();
+
+		$this->assertSame( array(), array_filter( _get_cron_array(), static fn( $hooks ) => isset( $hooks[ Schedule::HOOK ] ) ) );
+	}
+
+	public function test_network_deactivation_removes_the_boundary_events_on_every_site() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs a multisite install (bin/check --gate runs the multisite suite).' );
+		}
+		$first  = get_current_blog_id();
+		$second = $this->factory()->blog->create();
+		foreach ( array( $first, $second ) as $id ) {
+			switch_to_blog( $id );
+			wp_schedule_single_event( time() + 3600, Schedule::HOOK, array( time() + 3600 ) );
+			restore_current_blog();
+		}
+
+		Lifecycle::on_deactivate( true );
+
+		foreach ( array( $first, $second ) as $id ) {
+			switch_to_blog( $id );
+			$left = array_filter( (array) _get_cron_array(), static fn( $hooks ) => isset( $hooks[ Schedule::HOOK ] ) );
+			restore_current_blog();
+			$this->assertSame( array(), $left, "Site $id still has boundary events." );
+		}
+	}
+
+	public function test_uninstall_removes_the_boundary_events() {
+		wp_schedule_single_event( time() + 3600, Schedule::HOOK, array( time() + 3600 ) );
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( array(), array_filter( (array) _get_cron_array(), static fn( $hooks ) => isset( $hooks[ Schedule::HOOK ] ) ) );
 	}
 }

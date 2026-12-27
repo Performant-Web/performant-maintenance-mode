@@ -71,7 +71,15 @@ final class Lifecycle {
 	 * @param bool $network_deactivating Whether the plugin was network-deactivated; then every site is checked, not only the current one.
 	 */
 	public static function on_deactivate( bool $network_deactivating = false ): void {
-		self::each_site( $network_deactivating, array( self::class, 'purge_caches_if_off' ) );
+		self::each_site( $network_deactivating, array( self::class, 'deactivate_site' ) );
+	}
+
+	/**
+	 * Deactivate one site: its boundary events go, and its caches are cleared if it is off.
+	 */
+	public static function deactivate_site(): void {
+		Schedule::clear();
+		self::purge_caches_if_off();
 	}
 
 	/**
@@ -95,6 +103,7 @@ final class Lifecycle {
 	 */
 	public static function uninstall(): void {
 		delete_option( self::LAST_CHECK );
+		Schedule::clear();
 
 		if ( Settings::get()['keep_data'] ) {
 			return;
