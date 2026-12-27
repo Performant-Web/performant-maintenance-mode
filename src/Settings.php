@@ -55,6 +55,8 @@ final class Settings {
 		'paths'             => array(),
 		'retry_after_hours' => 1,
 		'keep_data'         => false,
+		'window_start'      => 0,
+		'window_end'        => 0,
 	);
 
 	/**
@@ -89,7 +91,10 @@ final class Settings {
 		}
 
 		$merged = array_merge( self::get(), $clean );
-		$size   = strlen( serialize( $merged ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Measuring the stored size.
+		if ( $merged['window_start'] > 0 && $merged['window_end'] > 0 && $merged['window_end'] <= $merged['window_start'] ) {
+			return Schedule::end_before_start();
+		}
+		$size = strlen( serialize( $merged ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Measuring the stored size.
 		if ( $size > self::MAX_BYTES ) {
 			return self::too_large( $size );
 		}
@@ -126,6 +131,7 @@ final class Settings {
 			'token'             => self::clean_token( $value ),
 			'paths'             => self::clean_paths( $value ),
 			'retry_after_hours' => self::clean_retry_hours( $value ),
+			'window_start', 'window_end' => Schedule::parse( $key, $value ),
 			default             => $value,
 		};
 	}

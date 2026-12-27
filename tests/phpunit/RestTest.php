@@ -77,6 +77,29 @@ class RestTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( Bypass::PARAM . '=', $data['link'] );
 	}
 
+	public function test_the_window_reads_back_in_local_form() {
+		$this->as_role( 'administrator' );
+		$saved = $this->dispatch( 'POST', '/settings', array( 'window_start' => '2030-01-01T10:00' ) );
+		$this->assertSame( '2030-01-01T10:00', $saved->get_data()['window_start'] );
+		$data = $this->dispatch( 'GET', '/settings' )->get_data();
+		$this->assertSame( '2030-01-01T10:00', $data['window_start'] );
+		$this->assertSame( '', $data['window_end'] );
+	}
+
+	public function test_a_subscriber_cannot_set_the_window() {
+		$this->as_role( 'subscriber' );
+		$res = $this->dispatch( 'POST', '/settings', array( 'window_start' => '2030-01-01T10:00' ) );
+		$this->assertSame( 403, $res->get_status() );
+	}
+
+	public function test_a_bad_window_gives_400_with_the_field() {
+		$this->as_role( 'administrator' );
+		$res = $this->dispatch( 'POST', '/settings', array( 'window_end' => 'soon' ) );
+		$this->assertSame( 400, $res->get_status() );
+		$this->assertSame( 'perfmaint_bad_schedule', $res->get_data()['code'] );
+		$this->assertSame( 'window_end', $res->get_data()['data']['field'] );
+	}
+
 	public function test_bad_colour_gives_400_and_saves_nothing() {
 		$this->as_role( 'administrator' );
 		$before   = get_option( Settings::OPTION );

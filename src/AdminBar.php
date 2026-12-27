@@ -38,14 +38,14 @@ final class AdminBar {
 	 * @return void
 	 */
 	public static function add_item( WP_Admin_Bar $bar ): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'manage_options' ) || Mode::LIVE === Mode::effective() ) {
 			return;
 		}
 
 		$bar->add_node(
 			array(
 				'id'    => self::NODE_ID,
-				'title' => self::title_for( Mode::current() ),
+				'title' => self::title_for( Mode::effective() ),
 				'href'  => admin_url( 'options-general.php?page=performant-maintenance-mode' ),
 			)
 		);

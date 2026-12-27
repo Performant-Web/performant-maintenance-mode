@@ -35,6 +35,21 @@ final class Mode {
 	}
 
 	/**
+	 * The mode visitors get now: the chosen mode, unless Schedule says the window is waiting or ended.
+	 * Live is answered without asking Schedule (SPEC §6.8).
+	 *
+	 * @return string One of MODES.
+	 */
+	public static function effective(): string {
+		$settings = Settings::get();
+		if ( self::LIVE === $settings['mode'] ) {
+			return self::LIVE;
+		}
+		$state = Schedule::state( $settings, time() );
+		return ( Schedule::WAITING === $state || Schedule::ENDED === $state ) ? self::LIVE : $settings['mode'];
+	}
+
+	/**
 	 * Change the mode. Fires perfmaint_mode_changed( $new, $old ) only when the mode really changes.
 	 *
 	 * @param string $mode One of MODES.
