@@ -29,6 +29,9 @@ Paste the block from Settings → Maintenance Mode → Diagnostics (or Tools →
 
 == Changelog ==
 
+= Unreleased =
+* WP-CLI: `status` exits 1 only while visitors really get the page (a waiting or ended schedule exits 0) and prints the schedule; `on` and `off` say so and clear a set schedule first.
+
 = 0.1.0 =
 * When the page is on until a set time, search engines are told to come back at that time (Retry-After, at least a minute), and visitors see "Expected back" with that time in the site's time zone and format.
 * Settings → Maintenance Mode: after saving with the keyboard, focus stays on the Save button instead of going back to the top of the page.
