@@ -38,6 +38,7 @@ final class Plugin {
 		Cli::register();
 		Diagnostics::register();
 		CachePurge::register();
+		add_action( Schedule::HOOK, array( Schedule::class, 'on_boundary' ) );
 		OpenPaths::register();
 		Rest::register();
 		SettingsScreen::register();

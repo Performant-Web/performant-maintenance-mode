@@ -99,6 +99,9 @@ final class Settings {
 			return self::too_large( $size );
 		}
 		update_option( self::OPTION, $merged, true );
+		if ( array_key_exists( 'window_start', $clean ) || array_key_exists( 'window_end', $clean ) ) {
+			Schedule::reschedule();
+		}
 
 		return $merged;
 	}

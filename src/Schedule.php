@@ -15,6 +15,11 @@ use WP_Error;
  */
 final class Schedule {
 
+	/**
+	 * The one-time cron event at a window boundary; its single argument is the boundary's timestamp.
+	 */
+	public const HOOK = 'perfmaint_schedule_boundary';
+
 	public const NONE    = 'none';
 	public const WAITING = 'waiting';
 	public const ACTIVE  = 'active';
@@ -46,6 +51,50 @@ final class Schedule {
 			return self::ENDED;
 		}
 		return self::ACTIVE;
+	}
+
+	/**
+	 * Replace the boundary events with one per future boundary of the saved window.
+	 * Runs on a save and never on a page load (SPEC §10).
+	 */
+	public static function reschedule(): void {
+		wp_unschedule_hook( self::HOOK );
+
+		$settings = Settings::get();
+		$now      = time();
+		foreach ( array( 'window_start', 'window_end' ) as $key ) {
+			$at = (int) $settings[ $key ];
+			if ( $at > $now ) {
+				wp_schedule_single_event( $at, self::HOOK, array( $at ) );
+			}
+		}
+	}
+
+	/**
+	 * Remove every boundary event of the current site.
+	 */
+	public static function clear(): void {
+		wp_unschedule_hook( self::HOOK );
+	}
+
+	/**
+	 * A boundary has passed. Fires perfmaint_mode_changed, whose CachePurge listener clears the caches once.
+	 * Does nothing while Live is chosen, or when the event no longer matches the saved window.
+	 *
+	 * @param int $boundary The timestamp the event was scheduled for.
+	 */
+	public static function on_boundary( int $boundary ): void {
+		$settings = Settings::get();
+		$chosen   = $settings['mode'];
+		if ( Mode::LIVE === $chosen ) {
+			return;
+		}
+
+		if ( $boundary === (int) $settings['window_start'] ) {
+			do_action( 'perfmaint_mode_changed', $chosen, Mode::LIVE );
+		} elseif ( $boundary === (int) $settings['window_end'] ) {
+			do_action( 'perfmaint_mode_changed', Mode::LIVE, $chosen );
+		}
 	}
 
 	/**
