@@ -8,7 +8,10 @@
 namespace Performant\MaintenanceMode\Tests;
 
 use Performant\MaintenanceMode\Bypass;
+use Performant\MaintenanceMode\Lifecycle;
 use Performant\MaintenanceMode\Mode;
+use Performant\MaintenanceMode\Page;
+use Performant\MaintenanceMode\Schedule;
 use Performant\MaintenanceMode\Settings;
 use WP_UnitTestCase;
 
@@ -89,6 +92,92 @@ class MultisiteTest extends WP_UnitTestCase {
 		switch_to_blog( $new );
 		$this->assertFalse( get_option( Settings::OPTION, false ) );
 		restore_current_blog();
+	}
+
+	public function test_a_window_saved_on_one_site_leaves_another_site_live_with_no_boundary_event() {
+		$first  = get_current_blog_id();
+		$second = $this->factory()->blog->create();
+		$start  = time() + HOUR_IN_SECONDS;
+
+		switch_to_blog( $second );
+		$this->set_window( $start, $start + HOUR_IN_SECONDS );
+		restore_current_blog();
+
+		switch_to_blog( $first );
+		$this->assertSame( Schedule::NONE, Schedule::state( Settings::get(), time() ) );
+		$this->assertSame( Mode::LIVE, Mode::current() );
+		$this->assertFalse( wp_next_scheduled( Schedule::HOOK, array( $start ) ) );
+		restore_current_blog();
+
+		switch_to_blog( $second );
+		$this->assertNotFalse( wp_next_scheduled( Schedule::HOOK, array( $start ) ) );
+		restore_current_blog();
+	}
+
+	public function test_network_deactivation_clears_the_boundary_events_of_every_site() {
+		$first  = get_current_blog_id();
+		$second = $this->factory()->blog->create();
+		$start  = time() + HOUR_IN_SECONDS;
+
+		switch_to_blog( $first );
+		$this->set_window( $start, $start + HOUR_IN_SECONDS );
+		restore_current_blog();
+		switch_to_blog( $second );
+		$this->set_window( $start, $start + HOUR_IN_SECONDS );
+		restore_current_blog();
+
+		Lifecycle::on_deactivate( true );
+
+		foreach ( array( $first, $second ) as $site ) {
+			switch_to_blog( $site );
+			$this->assertFalse( wp_next_scheduled( Schedule::HOOK, array( $start ) ), "site {$site} still has a boundary event" );
+			restore_current_blog();
+		}
+	}
+
+	public function test_the_sign_in_form_on_one_site_does_not_show_on_another() {
+		$first  = get_current_blog_id();
+		$second = $this->factory()->blog->create();
+		update_blog_option( $second, Settings::OPTION, array_merge( Settings::DEFAULTS, array( 'login_form' => true ) ) );
+
+		switch_to_blog( $first );
+		$first_html = Page::render( Settings::get(), Mode::MAINTENANCE );
+		restore_current_blog();
+		$this->assertStringNotContainsString( 'name="log"', $first_html );
+
+		switch_to_blog( $second );
+		$second_html = Page::render( Settings::get(), Mode::MAINTENANCE );
+		restore_current_blog();
+		$this->assertStringContainsString( 'name="log"', $second_html );
+	}
+
+	public function test_a_site_created_on_a_network_active_plugin_has_no_window_and_no_login_form() {
+		$this->activate_network_wide();
+
+		$new = $this->factory()->blog->create();
+
+		switch_to_blog( $new );
+		$stored = get_option( Settings::OPTION );
+		$this->assertSame( 0, $stored['window_start'] );
+		$this->assertSame( 0, $stored['window_end'] );
+		$this->assertFalse( $stored['login_form'] );
+		restore_current_blog();
+	}
+
+	/**
+	 * Save a window on the current site and schedule its boundary events, as a save does.
+	 *
+	 * @param int $start Unix time of the start.
+	 * @param int $end   Unix time of the end.
+	 */
+	private function set_window( int $start, int $end ): void {
+		$settings = array(
+			'mode'         => Mode::LIVE,
+			'window_start' => $start,
+			'window_end'   => $end,
+		);
+		update_option( Settings::OPTION, array_merge( Settings::get(), $settings ), true );
+		Schedule::reschedule();
 	}
 
 	private function activate_network_wide(): void {
