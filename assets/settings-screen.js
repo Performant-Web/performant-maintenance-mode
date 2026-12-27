@@ -127,7 +127,8 @@
 		const modeForm = $1( '#perfmaint-mode-form' );
 		const pageForm = $1( '#perfmaint-page-form' );
 		const accessForm = $1( '#perfmaint-access-form' );
-		if ( ! modeForm || ! pageForm || ! accessForm ) {
+		const scheduleForm = $1( '#perfmaint-schedule-form' );
+		if ( ! modeForm || ! pageForm || ! accessForm || ! scheduleForm ) {
 			return;
 		}
 
@@ -180,6 +181,16 @@
 				sign_in_link: value( pageForm, 'sign_in_link' ).checked,
 			};
 			send( pageForm, post( '/settings', data ), reloadPreview );
+		} );
+
+		// The state line and cron warning are drawn by the server, so reload to show the new state.
+		scheduleForm.addEventListener( 'submit', ( event ) => {
+			event.preventDefault();
+			const data = {
+				window_start: value( scheduleForm, 'window_start' ).value,
+				window_end: value( scheduleForm, 'window_end' ).value,
+			};
+			send( scheduleForm, post( '/settings', data ), () => window.location.reload() );
 		} );
 
 		const link = $1( '#perfmaint-link' );
