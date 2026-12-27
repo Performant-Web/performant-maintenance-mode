@@ -300,7 +300,8 @@ rm -rf /tmp/perfcron-e2e && mkdir -p /tmp/perfcron-e2e && chown www-data /tmp/pe
 # maybe_hook_migration(), 1). So before each side's warm-up the step sets it
 # to `complete` and runs due cron once, and puts back its starting value (or
 # deletes it) on exit. budget.log has each load's stage rows and, per side,
-# the hooks that made queries.
+# the hooks that made queries. Then the same pair with Live and a window open
+# (SPEC §12): the page-on path reads the window, so it is measured too.
 check_budget() {
 	local line
 	# shellcheck disable=SC2016 # expands inside the stack
@@ -329,21 +330,32 @@ check_budget() {
 		hooks() { w profile hook --all --spotlight --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"' --fields=callback,location,query_count --format=csv >&2; }
 		as=action_scheduler_migration_status
 		had=0; start=$(w option get $as 2>/dev/null) && had=1
+		# The settings as they were, put back on exit: the window pass below changes them.
+		saved=$(w option get perfmaint_settings --format=json 2>/dev/null) || saved=""
 		restore() {
+			if [ -n "$saved" ]; then w option update perfmaint_settings "$saved" --format=json --quiet || true; fi
 			w plugin activate performant-maintenance-mode $net --quiet
 			if [ "$had" = 1 ]; then w option update $as "$start" --quiet; else w option delete $as --quiet >/dev/null 2>&1 || true; fi
 		}
 		trap restore EXIT
 		settle() { w option update $as complete --quiet; w cron event run --due-now --quiet >/dev/null 2>&1 || true; queries >/dev/null; }
-		settle
-		on=$(lower)
-		hooks
-		w plugin deactivate performant-maintenance-mode $net --skip-plugins=action-scheduler --quiet
-		settle
-		off=$(lower)
-		hooks
-		echo "front-end queries: active $on, inactive $off"
-		[ "$on" -le "$off" ]'
+		# One pass: the active load, then the inactive one. Our plugin is switched back on after it.
+		pair() {
+			settle; pa=$(lower)
+			hooks
+			w plugin deactivate performant-maintenance-mode $net --skip-plugins=action-scheduler --quiet
+			settle; pi=$(lower)
+			hooks
+			w plugin activate performant-maintenance-mode $net --quiet
+		}
+		pair; on=$pa; off=$pi
+		# Live with a window open now: the page-on path also reads the window.
+		w option patch update perfmaint_settings mode live --quiet
+		w option patch update perfmaint_settings window_start "$(( $(date +%s) - 3600 ))" --quiet
+		w option patch update perfmaint_settings window_end "$(( $(date +%s) + 3600 ))" --quiet
+		pair; won=$pa; woff=$pi
+		echo "front-end queries: live: active $on, inactive $off; live with a window: active $won, inactive $woff"
+		[ "$on" -le "$off" ] && [ "$won" -le "$woff" ]'
 	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
 	if [ "$STATUS" = 0 ]; then
 		report PASS Budget "+0 queries on a front-end load (${line#front-end queries: })" "$SECS"
