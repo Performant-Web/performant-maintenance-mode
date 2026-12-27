@@ -1,8 +1,8 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 // The main flow (P1): change the heading, save the page, switch to Maintenance; a visitor gets a 503 with it.
-test( 'edit the page and switch maintenance on', async ( { page, browser, admin } ) => {
-	const heading = `Back soon ${ Date.now() }`;
+test( 'edit the page and switch maintenance on', async ( { page, browser, admin }, testInfo ) => {
+	const heading = `Back soon ${ testInfo.workerIndex }-${ testInfo.repeatEachIndex }-${ testInfo.retry }`;
 	await admin.visitAdminPage( 'options-general.php', 'page=performant-maintenance-mode' );
 
 	await page.getByLabel( 'Heading' ).fill( heading );
