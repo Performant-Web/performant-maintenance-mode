@@ -9,6 +9,7 @@ namespace Performant\MaintenanceMode\Tests;
 
 use Performant\MaintenanceMode\Admin\SettingsScreen;
 use Performant\MaintenanceMode\Mode;
+use Performant\MaintenanceMode\Schedule;
 use Performant\MaintenanceMode\Settings;
 use Performant\MaintenanceMode\VisitorCheck;
 use WPDieException;
@@ -129,6 +130,62 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'id="perfmaint-diagnostics"', $html );
 		$this->assertStringContainsString( 'Mode: live', $html );
 		$this->assertStringContainsString( 'Copy diagnostics', $html );
+	}
+
+	private function window( int $start, int $end ): void {
+		$now = time();
+		Mode::set( Mode::MAINTENANCE );
+		Settings::update(
+			array(
+				'window_start' => $start ? Schedule::format( $now + $start ) : '',
+				'window_end'   => $end ? Schedule::format( $now + $end ) : '',
+			)
+		);
+	}
+
+	public function test_schedule_fields_and_no_line_without_a_window() {
+		$html = $this->screen();
+		$this->assertStringContainsString( 'id="perfmaint-schedule-form"', $html );
+		$this->assertStringContainsString( 'Page on from', $html );
+		$this->assertStringContainsString( 'Page on until', $html );
+		$this->assertStringContainsString( 'type="datetime-local"', $html );
+		$this->assertStringContainsString( 'Leave both empty to switch by hand.', $html );
+		$this->assertStringNotContainsString( 'perfmaint-schedule-state', $html );
+	}
+
+	public function test_each_schedule_state_renders_its_line() {
+		$this->window( HOUR_IN_SECONDS, 2 * HOUR_IN_SECONDS );
+		$this->assertStringContainsString( 'Waiting: starts ', $this->screen() );
+
+		$this->window( -HOUR_IN_SECONDS, 2 * HOUR_IN_SECONDS );
+		$this->assertStringContainsString( 'Showing until ', $this->screen() );
+
+		$this->window( -HOUR_IN_SECONDS, 0 );
+		$this->assertStringContainsString( 'Showing, no end set', $this->screen() );
+
+		$this->window( -2 * HOUR_IN_SECONDS, -HOUR_IN_SECONDS );
+		$this->assertStringContainsString( 'Ended ', $this->screen() );
+	}
+
+	public function test_live_with_a_window_says_the_schedule_applies_only_in_other_modes() {
+		$this->window( HOUR_IN_SECONDS, 0 );
+		Mode::set( Mode::LIVE );
+		$this->assertStringContainsString( 'The schedule applies only in Maintenance or Coming soon.', $this->screen() );
+	}
+
+	public function test_cron_warning_needs_cron_disabled_and_a_window() {
+		add_filter( 'perfmaint_cron_disabled', '__return_true' );
+		$this->assertStringNotContainsString( 'WP-Cron is disabled', $this->screen() );
+
+		$this->window( HOUR_IN_SECONDS, 0 );
+		$html = $this->screen();
+		$this->assertStringContainsString( 'WP-Cron is disabled on this site', $html );
+		$this->assertStringContainsString( '#schedule-cron', $html );
+
+		remove_filter( 'perfmaint_cron_disabled', '__return_true' );
+		add_filter( 'perfmaint_cron_disabled', '__return_false' );
+		$this->assertStringNotContainsString( 'WP-Cron is disabled', $this->screen() );
+		remove_filter( 'perfmaint_cron_disabled', '__return_false' );
 	}
 
 	public function test_rendering_runs_at_most_five_queries() {

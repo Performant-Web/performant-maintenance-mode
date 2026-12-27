@@ -11,6 +11,7 @@ use Performant\MaintenanceMode\Bypass;
 use Performant\MaintenanceMode\Diagnostics;
 use Performant\MaintenanceMode\Mode;
 use Performant\MaintenanceMode\Page;
+use Performant\MaintenanceMode\Schedule;
 use Performant\MaintenanceMode\Settings;
 use Performant\MaintenanceMode\VisitorCheck;
 
@@ -119,6 +120,7 @@ final class SettingsScreen {
 		echo '<noscript><div class="notice notice-error"><p>' . esc_html__( 'This screen needs JavaScript.', 'performant-maintenance-mode' ) . '</p></div></noscript>';
 		self::notices();
 		self::switch_section();
+		self::schedule_section( $settings );
 		CheckSection::render();
 		echo '<div class="perfmaint-columns"><div>';
 		self::page_section( $settings );
@@ -159,6 +161,70 @@ final class SettingsScreen {
 		echo '</fieldset>';
 		self::save_button( __( 'Save mode', 'performant-maintenance-mode' ), 'mode' );
 		echo '</form>';
+	}
+
+	/**
+	 * The page-on window: two fields, what state it is in, and the cron warning (SPEC F11, flow 9).
+	 *
+	 * @param array<string, mixed> $s Settings.
+	 */
+	private static function schedule_section( array $s ): void {
+		$state = Schedule::state( $s, time() );
+		echo '<form id="perfmaint-schedule-form"><h2>' . esc_html__( 'Schedule', 'performant-maintenance-mode' ) . '</h2>';
+		echo '<table class="form-table" role="presentation">';
+		foreach ( array(
+			'window_start' => __( 'Page on from', 'performant-maintenance-mode' ),
+			'window_end'   => __( 'Page on until', 'performant-maintenance-mode' ),
+		) as $key => $label ) {
+			echo '<tr><th><label for="perfmaint-' . esc_attr( $key ) . '">' . esc_html( $label ) . '</label></th><td><input type="datetime-local" id="perfmaint-' . esc_attr( $key ) . '" data-field="' . esc_attr( $key ) . '" value="' . esc_attr( Schedule::format( (int) $s[ $key ] ) ) . '"></td></tr>';
+		}
+		echo '</table><p class="description">';
+		/* translators: %s: the site's time zone, like Europe/London. */
+		echo esc_html( sprintf( __( "In the site's time zone (%s). Leave both empty to switch by hand.", 'performant-maintenance-mode' ), wp_timezone_string() ) ) . '</p>';
+		$line = self::schedule_line( $s, $state );
+		if ( '' !== $line ) {
+			echo '<p id="perfmaint-schedule-state" role="status"><strong>' . esc_html( $line ) . '</strong></p>';
+		}
+		self::save_button( __( 'Save schedule', 'performant-maintenance-mode' ), 'schedule' );
+		echo '</form>';
+
+		$cron_off = (bool) apply_filters( 'perfmaint_cron_disabled', defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON );
+		if ( $cron_off && Schedule::NONE !== $state ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'WP-Cron is disabled on this site, so page caches will not be cleared when the schedule starts or ends. The schedule itself still works.', 'performant-maintenance-mode' ) . ' ' . CheckSection::learn_link( VisitorCheck::GUIDE . '#schedule-cron' ) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- learn_link() escapes.
+		}
+	}
+
+	/**
+	 * The sentence for the window's state; empty with no window.
+	 *
+	 * @param array<string, mixed> $s     Settings.
+	 * @param string               $state A Schedule state.
+	 * @return string
+	 */
+	private static function schedule_line( array $s, string $state ): string {
+		$when = static function ( int $at ): string {
+			return (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $at );
+		};
+
+		$end   = (int) $s['window_end'];
+		$lines = array(
+			/* translators: %s: a date and time. */
+			Schedule::WAITING => sprintf( __( 'Waiting: starts %s', 'performant-maintenance-mode' ), $when( (int) $s['window_start'] ) ),
+			Schedule::ACTIVE  => $end > 0
+				/* translators: %s: a date and time. */
+				? sprintf( __( 'Showing until %s', 'performant-maintenance-mode' ), $when( $end ) )
+				: __( 'Showing, no end set', 'performant-maintenance-mode' ),
+			/* translators: %s: a date and time. */
+			Schedule::ENDED   => sprintf( __( 'Ended %s', 'performant-maintenance-mode' ), $when( $end ) ),
+		);
+		if ( ! isset( $lines[ $state ] ) ) {
+			return '';
+		}
+		$line = $lines[ $state ];
+		if ( Mode::LIVE === Mode::current() ) {
+			$line .= '. ' . __( 'The schedule applies only in Maintenance or Coming soon.', 'performant-maintenance-mode' );
+		}
+		return $line;
 	}
 
 	/**
