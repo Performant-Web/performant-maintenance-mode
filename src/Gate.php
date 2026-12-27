@@ -36,7 +36,7 @@ class Gate {
 			return;
 		}
 
-		$this->send_headers( $mode, (int) $settings['retry_after_hours'] );
+		$this->send_headers( $mode, $this->retry_after_seconds( $settings ) );
 		echo Page::render( $settings, $mode ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A full document, escaped where it is built.
 		$this->terminate();
 	}
@@ -58,6 +58,23 @@ class Gate {
 		 * @param string $path The request path, relative to the home path, without the query string.
 		 */
 		return (bool) apply_filters( 'perfmaint_show_page', $show, $path );
+	}
+
+	/**
+	 * How long search engines are told to wait: until an open window ends (at least a minute), else the configured hours.
+	 *
+	 * @param array<string, mixed> $settings From Settings::get().
+	 * @return int Seconds.
+	 */
+	private function retry_after_seconds( array $settings ): int {
+		$now = time();
+		if ( Schedule::ACTIVE === Schedule::state( $settings, $now ) ) {
+			$until_end = Schedule::seconds_to_end( $settings, $now );
+			if ( null !== $until_end ) {
+				return max( 60, $until_end );
+			}
+		}
+		return (int) $settings['retry_after_hours'] * HOUR_IN_SECONDS;
 	}
 
 	/**
@@ -116,12 +133,12 @@ class Gate {
 	/**
 	 * Send the status and headers. The test lab replaces this: a test run has already sent output.
 	 *
-	 * @param string $mode  One of Mode::MODES.
-	 * @param int    $hours Retry-After, in hours.
+	 * @param string $mode    One of Mode::MODES.
+	 * @param int    $seconds Retry-After, in seconds.
 	 * @return void
 	 */
-	protected function send_headers( string $mode, int $hours ): void {
-		Response::send( $mode, $hours );
+	protected function send_headers( string $mode, int $seconds ): void {
+		Response::send( $mode, $seconds );
 	}
 
 	/**

@@ -55,6 +55,7 @@ final class Page {
 			. self::logo( (int) $settings['logo_id'] )
 			. '<h1>' . esc_html( $heading ) . '</h1>' . "\n"
 			. '<div class="text">' . self::text( (string) $settings['text'], $mode ) . '</div>' . "\n"
+			. self::expected_back( $settings )
 			. self::sign_in( (bool) $settings['sign_in_link'] )
 			. '</main>' . "\n"
 			. '</body>' . "\n"
@@ -93,6 +94,23 @@ final class Page {
 			return esc_html( self::default_text( $mode ) );
 		}
 		return nl2br( wp_kses( $text, Settings::TEXT_TAGS ) );
+	}
+
+	/**
+	 * "Expected back: <time>" in the site's own date and time formats and time zone, while an end is set and the window is open (SPEC F11).
+	 *
+	 * @param array<string, mixed> $settings The settings, with the window fields.
+	 * @return string
+	 */
+	private static function expected_back( array $settings ): string {
+		$end = (int) $settings['window_end'];
+		if ( $end <= 0 || Schedule::ACTIVE !== Schedule::state( $settings, time() ) ) {
+			return '';
+		}
+		$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+		$when   = wp_date( (string) $format, $end, wp_timezone() );
+
+		return '<p class="expected-back">' . esc_html( sprintf( /* translators: %s: the date and time the site is expected back. */ __( 'Expected back: %s', 'performant-maintenance-mode' ), $when ) ) . '</p>' . "\n";
 	}
 
 	/**
