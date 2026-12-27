@@ -7,6 +7,8 @@
 
 namespace Performant\MaintenanceMode;
 
+use Performant\MaintenanceMode\Page\LoginForm;
+
 /**
  * Builds the page from the settings. Sending it, with its status and headers, is Response's job.
  */
@@ -56,7 +58,7 @@ final class Page {
 			. '<h1>' . esc_html( $heading ) . '</h1>' . "\n"
 			. '<div class="text">' . self::text( (string) $settings['text'], $mode ) . '</div>' . "\n"
 			. self::expected_back( $settings )
-			. self::sign_in( (bool) $settings['sign_in_link'] )
+			. self::sign_in( $settings )
 			. '</main>' . "\n"
 			. '</body>' . "\n"
 			. '</html>' . "\n";
@@ -128,13 +130,16 @@ final class Page {
 	}
 
 	/**
-	 * The "Sign in" link to this site's login page, when it is turned on.
+	 * The sign-in form when it is on (SPEC F10), else the "Sign in" link to this site's login page when that is on.
 	 *
-	 * @param bool $show Whether the setting is on.
+	 * @param array<string, mixed> $settings The settings.
 	 * @return string
 	 */
-	private static function sign_in( bool $show ): string {
-		if ( ! $show ) {
+	private static function sign_in( array $settings ): string {
+		if ( $settings['login_form'] ) {
+			return LoginForm::html();
+		}
+		if ( ! $settings['sign_in_link'] ) {
 			return '';
 		}
 		return '<p class="sign-in"><a href="' . esc_url( wp_login_url() ) . '">' . esc_html__( 'Sign in', 'performant-maintenance-mode' ) . '</a></p>' . "\n";
@@ -165,7 +170,8 @@ final class Page {
 			. '.logo{max-width:100%;max-height:120px;height:auto;margin:0 auto 1.5rem;display:block}'
 			. 'h1{font-size:2rem;line-height:1.25;margin:0 0 1rem}'
 			. 'a{color:var(--accent)}'
-			. '.sign-in{margin:2rem 0 0;font-size:1rem}';
+			. '.sign-in{margin:2rem 0 0;font-size:1rem}'
+			. ( $settings['login_form'] ? LoginForm::CSS : '' );
 
 		return $css . self::background_image( (int) $settings['background_id'] );
 	}
