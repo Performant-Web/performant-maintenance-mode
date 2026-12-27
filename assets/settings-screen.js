@@ -179,6 +179,7 @@
 				background_color: value( pageForm, 'background_color' ).value.trim(),
 				accent_color: value( pageForm, 'accent_color' ).value.trim(),
 				sign_in_link: value( pageForm, 'sign_in_link' ).checked,
+				login_form: value( pageForm, 'login_form' ).checked,
 			};
 			send( pageForm, post( '/settings', data ), reloadPreview );
 		} );

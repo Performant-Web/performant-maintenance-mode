@@ -193,6 +193,7 @@ final class Rest {
 			'background_color'  => $text,
 			'accent_color'      => $text,
 			'sign_in_link'      => $bool,
+			'login_form'        => $bool,
 			'roles'             => $items,
 			'token'             => $text,
 			'paths'             => $items,

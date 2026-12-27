@@ -240,7 +240,7 @@ final class SettingsScreen {
 		self::image_row( 'background_id', __( 'Background image', 'performant-maintenance-mode' ), (int) $s['background_id'] );
 		self::colour_row( 'background_color', __( 'Background colour', 'performant-maintenance-mode' ), (string) $s['background_color'] );
 		self::colour_row( 'accent_color', __( 'Accent colour', 'performant-maintenance-mode' ), (string) $s['accent_color'] );
-		echo '<tr><th>' . esc_html__( 'Sign in', 'performant-maintenance-mode' ) . '</th><td><label><input type="checkbox" id="perfmaint-sign_in_link" data-field="sign_in_link"' . checked( (bool) $s['sign_in_link'], true, false ) . '> ' . esc_html__( 'Show a Sign in link', 'performant-maintenance-mode' ) . '</label></td></tr>';
+		echo '<tr><th>' . esc_html__( 'Sign in', 'performant-maintenance-mode' ) . '</th><td><label><input type="checkbox" id="perfmaint-sign_in_link" data-field="sign_in_link"' . checked( (bool) $s['sign_in_link'], true, false ) . '> ' . esc_html__( 'Show a Sign in link', 'performant-maintenance-mode' ) . '</label><br><label><input type="checkbox" id="perfmaint-login_form" data-field="login_form"' . checked( (bool) $s['login_form'], true, false ) . '> ' . esc_html__( 'Show a sign-in form on the page', 'performant-maintenance-mode' ) . '</label></td></tr>';
 		echo '</table>';
 		self::save_button( __( 'Save page', 'performant-maintenance-mode' ), 'page' );
 		echo '</form>';
