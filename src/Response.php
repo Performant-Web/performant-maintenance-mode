@@ -27,18 +27,18 @@ final class Response {
 	/**
 	 * The headers for the mode, as name => value. Pure, so it can be tested.
 	 *
-	 * @param string $mode              One of Mode::MODES.
-	 * @param int    $retry_after_hours How long search engines and visitors should wait, in hours (maintenance only).
+	 * @param string $mode                One of Mode::MODES.
+	 * @param int    $retry_after_seconds How long search engines and visitors should wait, in seconds (maintenance only).
 	 * @return array<string, string>
 	 */
-	public static function headers( string $mode, int $retry_after_hours ): array {
+	public static function headers( string $mode, int $retry_after_seconds ): array {
 		$headers = array(
 			'Cache-Control' => self::CACHE_CONTROL,
 			'Content-Type'  => 'text/html; charset=' . get_bloginfo( 'charset' ),
 		);
 
 		if ( Mode::MAINTENANCE === $mode ) {
-			$headers['Retry-After'] = (string) ( max( 0, $retry_after_hours ) * HOUR_IN_SECONDS );
+			$headers['Retry-After'] = (string) max( 0, $retry_after_seconds );
 		} else {
 			$headers['X-Robots-Tag'] = 'noindex';
 		}
@@ -49,11 +49,11 @@ final class Response {
 	/**
 	 * Send the status and headers for the mode, and tell WordPress and caches not to keep the page.
 	 *
-	 * @param string $mode              One of Mode::MODES.
-	 * @param int    $retry_after_hours How long to wait, in hours (maintenance only).
+	 * @param string $mode                One of Mode::MODES.
+	 * @param int    $retry_after_seconds How long to wait, in seconds (maintenance only).
 	 * @return void
 	 */
-	public static function send( string $mode, int $retry_after_hours ): void {
+	public static function send( string $mode, int $retry_after_seconds ): void {
 		// Some caches and WordPress's own page cache skip a request when this is set (SPEC §7: a cache never keeps the page).
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress's own name, read by caches.
@@ -61,7 +61,7 @@ final class Response {
 
 		status_header( self::status( $mode ) );
 		nocache_headers();
-		foreach ( self::headers( $mode, $retry_after_hours ) as $name => $value ) {
+		foreach ( self::headers( $mode, $retry_after_seconds ) as $name => $value ) {
 			header( $name . ': ' . $value );
 		}
 	}

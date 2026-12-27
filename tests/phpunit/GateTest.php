@@ -51,6 +51,44 @@ class GateTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<!DOCTYPE html>', $res['body'] );
 	}
 
+	public function test_retry_after_is_the_seconds_until_an_open_window_ends() {
+		Mode::set( Mode::MAINTENANCE );
+		$this->window_ending_in( 7200 );
+
+		$res = FrontRequest::get( '/' );
+
+		$this->assertSame( 503, $res['status'] );
+		$this->assertEqualsWithDelta( 7200, (int) $res['headers']['Retry-After'], 1 );
+	}
+
+	public function test_retry_after_is_at_least_a_minute_when_the_window_ends_soon() {
+		Mode::set( Mode::MAINTENANCE );
+		$this->window_ending_in( 30 );
+
+		$res = FrontRequest::get( '/' );
+
+		$this->assertSame( '60', $res['headers']['Retry-After'] ?? null );
+	}
+
+	public function test_without_an_end_retry_after_is_the_configured_hours() {
+		Mode::set( Mode::MAINTENANCE );
+		Settings::update( array( 'retry_after_hours' => 2 ) );
+
+		$res = FrontRequest::get( '/' );
+
+		$this->assertSame( '7200', $res['headers']['Retry-After'] );
+	}
+
+	/**
+	 * Open a window that ends the given number of seconds from now, stored as a timestamp.
+	 *
+	 * @param int $seconds Seconds from now.
+	 * @return void
+	 */
+	private function window_ending_in( int $seconds ): void {
+		update_option( Settings::OPTION, array_merge( Settings::get(), array( 'window_end' => time() + $seconds ) ) );
+	}
+
 	public function test_live_lets_the_request_through() {
 		$res = FrontRequest::get( '/' );
 		$this->assertSame( 200, $res['status'] );

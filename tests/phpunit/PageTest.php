@@ -7,6 +7,8 @@
 
 namespace Performant\MaintenanceMode\Tests;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use Performant\MaintenanceMode\Mode;
 use Performant\MaintenanceMode\Page;
 use Performant\MaintenanceMode\Settings;
@@ -201,6 +203,45 @@ class PageTest extends WP_UnitTestCase {
 
 		remove_filter( 'gettext', $translate, 10 );
 		$this->assertStringContainsString( 'Bald gibt es hier etwas Neues.', $html );
+	}
+
+	public function test_expected_back_shows_the_end_in_the_site_time_zone_and_format() {
+		update_option( 'timezone_string', 'America/Toronto' );
+		update_option( 'date_format', 'Y-m-d' );
+		update_option( 'time_format', 'H:i' );
+		$end      = ( new DateTimeImmutable( '2030-03-01 22:00', new DateTimeZone( 'America/Toronto' ) ) )->getTimestamp();
+		$settings = array_merge( Settings::DEFAULTS, array( 'window_end' => $end ) );
+
+		$html = Page::render( $settings, Mode::MAINTENANCE );
+
+		$this->assertStringContainsString( '<p class="expected-back">Expected back: 2030-03-01 22:00</p>', $html );
+		$this->assertStringNotContainsStringIgnoringCase( '<script', $html );
+	}
+
+	public function test_expected_back_is_shown_in_coming_soon_too() {
+		update_option( 'timezone_string', 'America/Toronto' );
+		update_option( 'date_format', 'Y-m-d' );
+		update_option( 'time_format', 'H:i' );
+		$end      = ( new DateTimeImmutable( '2030-03-01 22:00', new DateTimeZone( 'America/Toronto' ) ) )->getTimestamp();
+		$settings = array_merge( Settings::DEFAULTS, array( 'window_end' => $end ) );
+
+		$html = Page::render( $settings, Mode::COMING_SOON );
+
+		$this->assertStringContainsString( 'Expected back: 2030-03-01 22:00', $html );
+	}
+
+	public function test_no_expected_back_line_without_an_end() {
+		$html = Page::render( Settings::DEFAULTS, Mode::MAINTENANCE );
+
+		$this->assertStringNotContainsString( 'expected-back', $html );
+	}
+
+	public function test_no_expected_back_line_once_the_window_has_ended() {
+		$settings = array_merge( Settings::DEFAULTS, array( 'window_end' => time() - 60 ) );
+
+		$html = Page::render( $settings, Mode::MAINTENANCE );
+
+		$this->assertStringNotContainsString( 'expected-back', $html );
 	}
 
 	public function test_the_page_carries_a_marker_with_the_mode() {

@@ -40,6 +40,13 @@ class FrontRequest extends Gate {
 	public static bool $no_cache = false;
 
 	/**
+	 * The Retry-After seconds the gate asked for during the last request, or null if it sent none.
+	 *
+	 * @var int|null
+	 */
+	public static ?int $retry_seconds = null;
+
+	/**
 	 * Give the lab the test case; call from setUp().
 	 *
 	 * @param WP_UnitTestCase $test_case The test.
@@ -60,6 +67,7 @@ class FrontRequest extends Gate {
 	public static function get( string $path, ?string $role = null, array $cookies = array() ): array {
 		self::$cookie_issued = false;
 		self::$no_cache      = false;
+		self::$retry_seconds = null;
 		$old_cookies         = $_COOKIE;
 		$_COOKIE             = array_merge( $_COOKIE, $cookies ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		wp_set_current_user( null === $role ? 0 : self::create_user( $role ) );
@@ -82,7 +90,7 @@ class FrontRequest extends Gate {
 			$result['body']    = (string) ob_get_clean();
 			$settings          = Settings::get();
 			$result['status']  = Response::status( $settings['mode'] );
-			$result['headers'] = Response::headers( $settings['mode'], (int) $settings['retry_after_hours'] );
+			$result['headers'] = Response::headers( $settings['mode'], self::$retry_seconds ?? (int) $settings['retry_after_hours'] * HOUR_IN_SECONDS );
 		} finally {
 			$_COOKIE = $old_cookies;
 		}
@@ -108,13 +116,15 @@ class FrontRequest extends Gate {
 	}
 
 	/**
-	 * Send nothing; the lab reads Response::headers() instead.
+	 * Send nothing; the lab reads Response::headers() instead, and records the Retry-After seconds.
 	 *
-	 * @param string $mode  Unused.
-	 * @param int    $hours Unused.
+	 * @param string $mode    Unused.
+	 * @param int    $seconds Retry-After, in seconds.
 	 * @return void
 	 */
-	protected function send_headers( string $mode, int $hours ): void {} // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+	protected function send_headers( string $mode, int $seconds ): void {
+		self::$retry_seconds = $seconds;
+	}
 
 	/**
 	 * Record the request instead of setting a cookie.
