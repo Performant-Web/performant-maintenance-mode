@@ -7,6 +7,7 @@
 
 namespace Performant\MaintenanceMode\Tests;
 
+use Performant\MaintenanceMode\Schedule;
 use Performant\MaintenanceMode\Settings;
 use WP_Error;
 use WP_UnitTestCase;
@@ -186,5 +187,65 @@ class SettingsTest extends WP_UnitTestCase {
 			$paths[] = str_pad( '/p' . $i, $length, 'x' );
 		}
 		return $paths;
+	}
+
+	public function test_a_local_window_time_is_stored_as_utc() {
+		update_option( 'timezone_string', 'America/Toronto' );
+		$saved = Settings::update( array( 'window_start' => '2026-01-15T22:00' ) );
+		$this->assertSame( gmmktime( 3, 0, 0, 1, 16, 2026 ), $saved['window_start'] );
+		$this->assertSame( '2026-01-15T22:00', Schedule::format( $saved['window_start'] ) );
+		update_option( 'timezone_string', '' );
+	}
+
+	public function test_an_empty_window_value_clears_it() {
+		Settings::update( array( 'window_end' => '2030-01-01T10:00' ) );
+		$saved = Settings::update( array( 'window_end' => '' ) );
+		$this->assertSame( 0, $saved['window_end'] );
+	}
+
+	public function test_a_bad_window_is_refused_and_nothing_is_stored() {
+		Settings::update( array( 'heading' => 'Kept' ) );
+		$before = get_option( Settings::OPTION );
+
+		$cases = array(
+			'unparsable' => array( array( 'window_start' => 'tomorrow' ), 'window_start' ),
+			'bad date'   => array( array( 'window_end' => '2026-02-31T10:00' ), 'window_end' ),
+			'equal'      => array( $this->both( '2030-01-01T10:00', '2030-01-01T10:00' ), 'window_end' ),
+			'end first'  => array( $this->both( '2030-01-02T10:00', '2030-01-01T10:00' ), 'window_end' ),
+		);
+		foreach ( $cases as $name => $case ) {
+			$result = Settings::update( $case[0] );
+			$this->assertWPError( $result, $name );
+			$this->assertSame( 'perfmaint_bad_schedule', $result->get_error_code(), $name );
+			$this->assertSame( 400, $result->get_error_data()['status'], $name );
+			$this->assertSame( $case[1], $result->get_error_data()['field'], $name );
+			$this->assertSame( $before, get_option( Settings::OPTION ), $name );
+		}
+	}
+
+	public function test_an_end_before_the_stored_start_is_refused() {
+		Settings::update( array( 'window_start' => '2030-01-02T10:00' ) );
+		$result = Settings::update( array( 'window_end' => '2030-01-01T10:00' ) );
+		$this->assertSame( 'perfmaint_bad_schedule', $result->get_error_code() );
+	}
+
+	public function test_an_end_in_the_past_is_accepted() {
+		$saved = Settings::update( array( 'window_end' => '2001-01-01T10:00' ) );
+		$this->assertIsArray( $saved );
+	}
+
+	/**
+	 * Both window fields.
+	 *
+	 * @param string $start Local start.
+	 * @param string $end   Local end.
+	 * @return array<string, string>
+	 */
+	private function both( string $start, string $end ): array {
+		return array(
+			'heading'      => 'X',
+			'window_start' => $start,
+			'window_end'   => $end,
+		);
 	}
 }

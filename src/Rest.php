@@ -165,7 +165,9 @@ final class Rest {
 	 */
 	private static function public_settings( array $settings ): array {
 		unset( $settings['mode'], $settings['switched_on_at'] );
-		$settings['link'] = Bypass::link();
+		$settings['window_start'] = Schedule::format( (int) $settings['window_start'] );
+		$settings['window_end']   = Schedule::format( (int) $settings['window_end'] );
+		$settings['link']         = Bypass::link();
 		return $settings;
 	}
 
@@ -196,6 +198,8 @@ final class Rest {
 			'paths'             => $items,
 			'retry_after_hours' => $int,
 			'keep_data'         => $bool,
+			'window_start'      => $text,
+			'window_end'        => $text,
 		);
 	}
 }

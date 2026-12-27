@@ -31,7 +31,7 @@ class Gate {
 	 */
 	public function handle(): void {
 		$settings = Settings::get();
-		$mode     = $settings['mode'];
+		$mode     = Mode::effective();
 		if ( Mode::LIVE === $mode || ! $this->should_show( self::path_for( isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '/' ) ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only parsed into a path to compare.
 			return;
 		}
