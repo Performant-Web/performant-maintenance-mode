@@ -62,13 +62,22 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Maintenance has been on for more than 48 hours.', $this->screen() );
 	}
 
-	public function test_woocommerce_notice_needs_woocommerce_and_its_option() {
+	public function test_woocommerce_notice_is_absent_without_woocommerce() {
 		update_option( 'woocommerce_coming_soon', 'yes' );
-		if ( ! class_exists( 'WooCommerce' ) ) {
-			$this->assertStringNotContainsString( "WooCommerce's Coming soon mode is also on", $this->screen() );
-			require_once __DIR__ . '/stubs/woocommerce.php';
-		}
+		$this->assertFalse( class_exists( 'WooCommerce', false ) );
+		$this->assertStringNotContainsString( "WooCommerce's Coming soon mode is also on", $this->screen() );
+	}
 
+	/**
+	 * Its own process, so the stub class never reaches other tests.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_woocommerce_notice_follows_its_option_when_woocommerce_is_active() {
+		require_once __DIR__ . '/stubs/woocommerce.php';
+
+		update_option( 'woocommerce_coming_soon', 'yes' );
 		$this->assertStringContainsString( "WooCommerce's Coming soon mode is also on", $this->screen() );
 		update_option( 'woocommerce_coming_soon', 'no' );
 		$this->assertStringNotContainsString( "WooCommerce's Coming soon mode is also on", $this->screen() );
