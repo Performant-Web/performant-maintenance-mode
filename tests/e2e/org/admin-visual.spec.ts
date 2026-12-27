@@ -1,0 +1,45 @@
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { rtlFixture, wpCli } from '../utils/debug-log';
+import { OUR_SCREEN } from '../utils/main-flow';
+
+// Org pain suite, admin-visual (QUALITY §3): screenshots of our screen, left-to-right and right-to-left.
+// The state is fixed so every run looks the same: mode Live, default page fields, no stored check result,
+// blogname "Test site", no WooCommerce Coming soon notice. The private link and the diagnostics vary by run: masked.
+// Right-to-left uses tests/e2e/fixtures/rtl.php; no language pack is downloaded.
+test.describe( 'Org pain suite: admin visual', () => {
+	let blogname = '';
+	let comingSoon = '';
+
+	test.beforeAll( () => {
+		blogname = wpCli( 'option get blogname' ).trim();
+		comingSoon = wpCli( 'option get woocommerce_coming_soon' ).trim();
+		wpCli( 'option update blogname "Test site"' );
+		wpCli( 'option delete woocommerce_coming_soon' );
+		wpCli( 'option delete perfmaint_settings' );
+		wpCli( 'option delete perfmaint_last_check' );
+	} );
+
+	test.afterAll( () => {
+		rtlFixture( 'off' );
+		wpCli( `option update blogname "${ blogname }"` );
+		if ( comingSoon ) {
+			wpCli( `option update woocommerce_coming_soon ${ comingSoon }` );
+		}
+	} );
+
+	test( 'Settings → Maintenance Mode, left-to-right then right-to-left', async ( { page, requestUtils } ) => {
+		await requestUtils.rest( { method: 'POST', path: '/performant-maintenance/v1/mode', data: { mode: 'live' } } );
+		const screen = OUR_SCREEN ?? '/wp-admin/options-general.php?page=performant-maintenance-mode';
+		const masks = [ page.locator( '#perfmaint-link' ), page.locator( '#perfmaint-diagnostics' ) ];
+
+		await page.setViewportSize( { width: 1280, height: 900 } );
+		await page.goto( screen );
+		await expect( page.locator( 'html' ) ).not.toHaveAttribute( 'dir', 'rtl' );
+		await expect( page ).toHaveScreenshot( 'settings-ltr.png', { fullPage: true, mask: masks } );
+
+		rtlFixture( 'on' );
+		await page.goto( screen );
+		await expect( page.locator( 'html[dir="rtl"]' ) ).toHaveCount( 1 );
+		await expect( page ).toHaveScreenshot( 'settings-rtl.png', { fullPage: true, mask: masks } );
+	} );
+} );
