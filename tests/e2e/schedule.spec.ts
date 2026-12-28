@@ -1,17 +1,33 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { wpCli } from './utils/debug-log';
 
 // The schedule's main flow (SPEC §8 flow 9, F11): the screen's state line and what a signed-out
 // visitor gets before, inside and after the window.
 const FORM = '#perfmaint-schedule-form';
 
-// A datetime-local value, in the browser's clock, an offset from now (the site and browser share a zone in the dev stack).
+// The browser and the site are both pinned to UTC, so the window values this spec builds mean the
+// same moment on both sides whatever zone the runner or the site was set to.
+test.use( { timezoneId: 'UTC' } );
+
+// A datetime-local value an offset from now, built from UTC getters so the runner's own zone
+// does not matter. The page reads it on the UTC clock pinned above.
 function local( hours: number ): string {
 	const d = new Date( Date.now() + hours * 3600_000 );
 	const p = ( n: number ) => String( n ).padStart( 2, '0' );
-	return `${ d.getFullYear() }-${ p( d.getMonth() + 1 ) }-${ p( d.getDate() ) }T${ p( d.getHours() ) }:${ p( d.getMinutes() ) }`;
+	return `${ d.getUTCFullYear() }-${ p( d.getUTCMonth() + 1 ) }-${ p( d.getUTCDate() ) }T${ p( d.getUTCHours() ) }:${ p( d.getUTCMinutes() ) }`;
 }
 
+// Values the site had before this spec, so afterAll can put them back.
+let savedZone = '';
+let savedOffset = '';
+
 test.describe( 'schedule', () => {
+	test.beforeAll( () => {
+		savedZone = wpCli( 'option get timezone_string' ).trim();
+		savedOffset = wpCli( 'option get gmt_offset' ).trim();
+		wpCli( 'option update timezone_string UTC' );
+	} );
+
 	test.afterAll( async ( { requestUtils } ) => {
 		await requestUtils.rest( {
 			method: 'POST',
@@ -23,6 +39,8 @@ test.describe( 'schedule', () => {
 			path: '/performant-maintenance/v1/mode',
 			data: { mode: 'live' },
 		} );
+		wpCli( savedZone === '' ? 'option delete timezone_string' : `option update timezone_string '${ savedZone }'` );
+		wpCli( savedOffset === '' ? 'option delete gmt_offset' : `option update gmt_offset '${ savedOffset }'` );
 	} );
 
 	test( 'waiting, showing and a refused window', async ( { page, browser, admin } ) => {

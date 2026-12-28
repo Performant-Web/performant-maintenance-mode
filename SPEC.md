@@ -167,7 +167,7 @@ Written from the "later" lines above: the login-form row of §4 and the schedule
 
 - **Storage budget:** `Settings::update()` refuses a save whose stored option would be over 4,096 bytes, with `perfmaint_too_large` (400), and stores nothing; the 200-character path and 50-path caps still apply.
 - **REST:** `POST /mode`, `POST /check`, `POST /token`, `GET/POST /settings`; all `manage_options` with the REST nonce.
-- **Hooks:** filter `perfmaint_show_page( $show, $request_path )`; filter `perfmaint_page_html( $html )`; action `perfmaint_mode_changed( $new, $old )`.
+- **Hooks:** filter `perfmaint_show_page( $show, $request_path )`; filter `perfmaint_page_html( $html )`; filter `perfmaint_cron_disabled( $disabled )` (default `defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON`; decides whether the schedule's cron-disabled warning shows); action `perfmaint_mode_changed( $new, $old )`.
 - **Admin:** Settings → Maintenance Mode. The switch and the check at the top, the page's fields with a preview beside them, who gets through below. States: checking, each of the four results, saved, save failed (nothing changed, try again).
 
 | Component | Flows (§8) | Roles |
