@@ -51,6 +51,8 @@ test.describe( 'large site', () => {
 		}
 		wpCli( savedZone === '' ? 'option delete timezone_string' : `option update timezone_string '${ savedZone }'` );
 		wpCli( 'performant-maintenance off' );
+		// The specs that run later share this site; the lifecycle spec needs it without our prefix.
+		timed( 'fixture removal', () => wpCli( `eval-file ${ FIXTURE } remove` ) );
 	} );
 
 	// wp profile cannot measure the page-on load: the page ends the request before profile reports.
