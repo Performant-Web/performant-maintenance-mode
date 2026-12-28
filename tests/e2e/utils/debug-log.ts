@@ -101,8 +101,8 @@ export function forgetOurOptions(): void {
  * test input). A failing command returns what it printed to stdout, so the spec can decide.
  */
 export function wpCli( command: string ): string {
-	// 512 MB: WP-CLI's 128 MB default runs out with WooCommerce or Elementor loaded (as in bin/check).
-	return testsCli( `php -dmemory_limit=512M "$(command -v wp)" ${ command } || true` );
+	// 512 MB, as in bin/check: WP-CLI's 128 MB default runs out with WooCommerce loaded. As the web server user when root.
+	return testsCli( `w() { if [ "$(id -u)" = 0 ]; then runuser -u www-data -- php -dmemory_limit=512M "$(command -v wp)" "$@"; else php -dmemory_limit=512M "$(command -v wp)" "$@"; fi; }; w ${ command } || true` );
 }
 
 /**
