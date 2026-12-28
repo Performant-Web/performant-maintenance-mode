@@ -101,7 +101,8 @@ export function forgetOurOptions(): void {
  * test input). A failing command returns what it printed to stdout, so the spec can decide.
  */
 export function wpCli( command: string ): string {
-	return testsCli( `wp ${ command } || true` );
+	// 512 MB: WP-CLI's 128 MB default runs out with WooCommerce or Elementor loaded (as in bin/check).
+	return testsCli( `php -dmemory_limit=512M "$(command -v wp)" ${ command } || true` );
 }
 
 /**
