@@ -8,7 +8,7 @@ import { clearDebugLog, ourLogLines, readDebugLog, wpCli } from './utils/debug-l
 const MARKER = '<meta name="perfmaint-page"';
 const PLUGIN = 'performant-maintenance-mode';
 
-const status = ( slug: string ): string => wpCli( `plugin get ${ slug } --field=status` ).trim();
+const status = ( slug: string ): string => wpCli( `plugin get ${ slug } --field=status --skip-plugins --skip-themes` ).trim();
 const wooStatus = status( 'woocommerce' );
 const wooOn = wooStatus !== '';
 const conflictSet: Array< [ string, string ] > = [
@@ -49,7 +49,7 @@ wpTest.describe( 'compat', () => {
 		mode = wpCli( `eval 'echo Performant\\MaintenanceMode\\Mode::current();'` ).trim() || 'live';
 		theme = wpCli( 'theme list --status=active --field=name' ).trim();
 		for ( const name of [ 'woocommerce_coming_soon', 'woocommerce_store_pages_only' ] ) {
-			options[ name ] = wpCli( `option get ${ name }` ).trim();
+			options[ name ] = wpCli( `option get ${ name } --skip-plugins --skip-themes` ).trim();
 		}
 	} );
 
@@ -60,10 +60,13 @@ wpTest.describe( 'compat', () => {
 		}
 		if ( wooOn ) {
 			for ( const [ name, value ] of Object.entries( options ) ) {
-				wpCli( value === '' ? `option delete ${ name }` : `option update ${ name } ${ value }` );
+				wpCli( value === '' ? `option delete ${ name } --skip-plugins --skip-themes` : `option update ${ name } ${ value } --skip-plugins --skip-themes` );
 			}
 		}
-		wpCli( `plugin activate ${ PLUGIN }` );
+		wpCli( `plugin activate ${ PLUGIN } --skip-plugins --skip-themes` );
+		if ( wooOn && wooStatus !== 'active' ) {
+			wpCli( 'plugin deactivate woocommerce --skip-plugins --skip-themes' );
+		}
 	} );
 
 	async function setMode( requestUtils: { rest: ( o: object ) => Promise< unknown > }, to: string ) {
@@ -73,12 +76,12 @@ wpTest.describe( 'compat', () => {
 	wpTest.describe( 'WooCommerce Coming soon', () => {
 		wpTest.beforeEach( () => {
 			expect( wooOn, 'woocommerce is installed (bin/dev installs it)' ).toBe( true );
-			wpCli( 'plugin activate woocommerce' );
-			wpCli( 'option update woocommerce_store_pages_only no' );
+			wpCli( 'plugin activate woocommerce --skip-plugins --skip-themes' );
+			wpCli( 'option update woocommerce_store_pages_only no --skip-plugins --skip-themes' );
 		} );
 
 		wpTest( 'ours wins when both are on (flow 7)', async ( { requestUtils, browser, baseURL } ) => {
-			wpCli( 'option update woocommerce_coming_soon yes' );
+			wpCli( 'option update woocommerce_coming_soon yes --skip-plugins --skip-themes' );
 			await setMode( requestUtils, 'maintenance' );
 			const response = await visitor( browser, baseURL!, '/' );
 			expect( response.status() ).toBe( 503 );
@@ -88,20 +91,20 @@ wpTest.describe( 'compat', () => {
 		} );
 
 		wpTest( 'ours live leaves WooCommerce alone', async ( { requestUtils, browser, baseURL } ) => {
-			wpCli( 'option update woocommerce_coming_soon yes' );
+			wpCli( 'option update woocommerce_coming_soon yes --skip-plugins --skip-themes' );
 			await setMode( requestUtils, 'live' );
 			const response = await visitor( browser, baseURL!, '/' );
 			expect( await response.text() ).not.toContain( MARKER );
-			expect( wpCli( 'option get woocommerce_coming_soon' ).trim() ).toBe( 'yes' );
+			expect( wpCli( 'option get woocommerce_coming_soon --skip-plugins --skip-themes' ).trim() ).toBe( 'yes' );
 			// WooCommerce answers as it does without us.
 			const withUs = response.status();
-			wpCli( `plugin deactivate ${ PLUGIN }` );
+			wpCli( `plugin deactivate ${ PLUGIN } --skip-plugins --skip-themes` );
 			const without = await visitor( browser, baseURL!, '/' );
 			expect( withUs ).toBe( without.status() );
 		} );
 
 		wpTest( 'ours Coming soon with WooCommerce off is a 200 noindex page', async ( { requestUtils, browser, baseURL } ) => {
-			wpCli( 'option update woocommerce_coming_soon no' );
+			wpCli( 'option update woocommerce_coming_soon no --skip-plugins --skip-themes' );
 			await setMode( requestUtils, 'coming-soon' );
 			const response = await visitor( browser, baseURL!, '/' );
 			expect( response.status() ).toBe( 200 );
@@ -138,7 +141,7 @@ wpTest.describe( 'compat', () => {
 	for ( const [ slug, name ] of conflictSet ) {
 		wpTest( `${ name }: visitors get our page, an administrator gets the site`, async ( { requestUtils, browser, baseURL, page } ) => {
 			expect( statuses[ slug ], `${ slug } is installed (bin/dev installs it)` ).not.toBe( '' );
-			wpCli( `plugin activate ${ slug }` );
+			wpCli( `plugin activate ${ slug } --skip-plugins --skip-themes` );
 			clearDebugLog();
 			try {
 				await setMode( requestUtils, 'maintenance' );
@@ -152,7 +155,7 @@ wpTest.describe( 'compat', () => {
 				expect( ourLogLines( readDebugLog() ) ).toEqual( [] );
 			} finally {
 				if ( statuses[ slug ] !== 'active' ) {
-					wpCli( `plugin deactivate ${ slug }` );
+					wpCli( `plugin deactivate ${ slug } --skip-plugins --skip-themes` );
 				}
 			}
 		} );
