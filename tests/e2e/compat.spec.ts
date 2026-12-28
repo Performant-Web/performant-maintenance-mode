@@ -1,15 +1,23 @@
 import { expect, type Browser } from '@playwright/test';
 import { test as wpTest } from '@wordpress/e2e-test-utils-playwright';
-import { wpCli } from './utils/debug-log';
+import { clearDebugLog, ourLogLines, readDebugLog, wpCli } from './utils/debug-log';
 
 // Compatibility (SPEC §11, flow 7; issue #61): what a signed-out visitor gets with WooCommerce's Coming soon
-// mode, a classic and a block theme, and Elementor. Nothing is downloaded: a case whose plugin or theme
-// is not in the image skips with its reason.
+// mode, a classic and a block theme, Elementor, and the conflict set (Classic Editor, Yoast SEO, LiteSpeed Cache).
+// bin/dev installs them all; a missing one fails its case, it never skips.
 const MARKER = '<meta name="perfmaint-page"';
 const PLUGIN = 'performant-maintenance-mode';
 
-const wooOn = wpCli( 'plugin get woocommerce --field=status' ).trim() === 'active';
-const elementorStatus = wpCli( 'plugin get elementor --field=status' ).trim();
+const status = ( slug: string ): string => wpCli( `plugin get ${ slug } --field=status --skip-plugins --skip-themes` ).trim();
+const wooStatus = status( 'woocommerce' );
+const wooOn = wooStatus !== '';
+const conflictSet: Array< [ string, string ] > = [
+	[ 'elementor', 'Elementor' ],
+	[ 'classic-editor', 'Classic Editor' ],
+	[ 'wordpress-seo', 'Yoast SEO' ],
+	[ 'litespeed-cache', 'LiteSpeed Cache' ],
+];
+const statuses = Object.fromEntries( conflictSet.map( ( [ slug ] ) => [ slug, status( slug ) ] ) );
 const themes = wpCli( 'theme list --field=name' ).split( '\n' ).map( ( s ) => s.trim() ).filter( Boolean );
 const classicTheme = themes.find( classic );
 
@@ -41,21 +49,25 @@ wpTest.describe( 'compat', () => {
 		mode = wpCli( `eval 'echo Performant\\MaintenanceMode\\Mode::current();'` ).trim() || 'live';
 		theme = wpCli( 'theme list --status=active --field=name' ).trim();
 		for ( const name of [ 'woocommerce_coming_soon', 'woocommerce_store_pages_only' ] ) {
-			options[ name ] = wpCli( `option get ${ name }` ).trim();
+			options[ name ] = wpCli( `option get ${ name } --skip-plugins --skip-themes` ).trim();
 		}
 	} );
 
 	wpTest.afterEach( async ( { requestUtils } ) => {
+		// First: a test may have deactivated us, and setMode needs our REST route.
+		wpCli( `plugin activate ${ PLUGIN } --skip-plugins --skip-themes` );
+		if ( wooOn && wooStatus !== 'active' ) {
+			wpCli( 'plugin deactivate woocommerce --skip-plugins --skip-themes' );
+		}
 		await setMode( requestUtils, mode );
 		if ( theme ) {
 			wpCli( `theme activate ${ theme }` );
 		}
 		if ( wooOn ) {
 			for ( const [ name, value ] of Object.entries( options ) ) {
-				wpCli( value === '' ? `option delete ${ name }` : `option update ${ name } ${ value }` );
+				wpCli( value === '' ? `option delete ${ name } --skip-plugins --skip-themes` : `option update ${ name } ${ value } --skip-plugins --skip-themes` );
 			}
 		}
-		wpCli( `plugin activate ${ PLUGIN }` );
 	} );
 
 	async function setMode( requestUtils: { rest: ( o: object ) => Promise< unknown > }, to: string ) {
@@ -63,13 +75,14 @@ wpTest.describe( 'compat', () => {
 	}
 
 	wpTest.describe( 'WooCommerce Coming soon', () => {
-		wpTest.skip( ! wooOn, 'needs WOOCOMMERCE=on' );
 		wpTest.beforeEach( () => {
-			wpCli( 'option update woocommerce_store_pages_only no' );
+			expect( wooOn, 'woocommerce is installed (bin/dev installs it)' ).toBe( true );
+			wpCli( 'plugin activate woocommerce --skip-plugins --skip-themes' );
+			wpCli( 'option update woocommerce_store_pages_only no --skip-plugins --skip-themes' );
 		} );
 
 		wpTest( 'ours wins when both are on (flow 7)', async ( { requestUtils, browser, baseURL } ) => {
-			wpCli( 'option update woocommerce_coming_soon yes' );
+			wpCli( 'option update woocommerce_coming_soon yes --skip-plugins --skip-themes' );
 			await setMode( requestUtils, 'maintenance' );
 			const response = await visitor( browser, baseURL!, '/' );
 			expect( response.status() ).toBe( 503 );
@@ -79,20 +92,20 @@ wpTest.describe( 'compat', () => {
 		} );
 
 		wpTest( 'ours live leaves WooCommerce alone', async ( { requestUtils, browser, baseURL } ) => {
-			wpCli( 'option update woocommerce_coming_soon yes' );
+			wpCli( 'option update woocommerce_coming_soon yes --skip-plugins --skip-themes' );
 			await setMode( requestUtils, 'live' );
 			const response = await visitor( browser, baseURL!, '/' );
 			expect( await response.text() ).not.toContain( MARKER );
-			expect( wpCli( 'option get woocommerce_coming_soon' ).trim() ).toBe( 'yes' );
+			expect( wpCli( 'option get woocommerce_coming_soon --skip-plugins --skip-themes' ).trim() ).toBe( 'yes' );
 			// WooCommerce answers as it does without us.
 			const withUs = response.status();
-			wpCli( `plugin deactivate ${ PLUGIN }` );
+			wpCli( `plugin deactivate ${ PLUGIN } --skip-plugins --skip-themes` );
 			const without = await visitor( browser, baseURL!, '/' );
 			expect( withUs ).toBe( without.status() );
 		} );
 
 		wpTest( 'ours Coming soon with WooCommerce off is a 200 noindex page', async ( { requestUtils, browser, baseURL } ) => {
-			wpCli( 'option update woocommerce_coming_soon no' );
+			wpCli( 'option update woocommerce_coming_soon no --skip-plugins --skip-themes' );
 			await setMode( requestUtils, 'coming-soon' );
 			const response = await visitor( browser, baseURL!, '/' );
 			expect( response.status() ).toBe( 200 );
@@ -126,25 +139,26 @@ wpTest.describe( 'compat', () => {
 		}
 	} );
 
-	wpTest.describe( 'Elementor', () => {
-		wpTest.skip( elementorStatus === '', 'Elementor is not in the image' );
-
-		wpTest( 'visitors get our page, an administrator gets the site', async ( { requestUtils, browser, baseURL, page } ) => {
-			wpCli( 'plugin activate elementor' );
+	for ( const [ slug, name ] of conflictSet ) {
+		wpTest( `${ name }: visitors get our page, an administrator gets the site`, async ( { requestUtils, browser, baseURL, page } ) => {
+			expect( statuses[ slug ], `${ slug } is installed (bin/dev installs it)` ).not.toBe( '' );
+			wpCli( `plugin activate ${ slug } --skip-plugins --skip-themes` );
+			clearDebugLog();
 			try {
 				await setMode( requestUtils, 'maintenance' );
 				const response = await visitor( browser, baseURL!, '/' );
 				expect( response.status() ).toBe( 503 );
+				expect( response.headers()[ 'retry-after' ] ).toBeTruthy();
 				expect( await response.text() ).toContain( MARKER );
 				const admin = await page.goto( '/' );
 				expect( admin?.status() ).toBe( 200 );
 				expect( await admin?.text() ).not.toContain( MARKER );
+				expect( ourLogLines( readDebugLog() ) ).toEqual( [] );
 			} finally {
-				if ( elementorStatus !== 'active' ) {
-					wpCli( 'plugin deactivate elementor' );
+				if ( statuses[ slug ] !== 'active' ) {
+					wpCli( `plugin deactivate ${ slug } --skip-plugins --skip-themes` );
 				}
 			}
 		} );
-	} );
+	}
 } );
-

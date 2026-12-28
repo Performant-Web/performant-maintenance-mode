@@ -37,6 +37,10 @@ cd "$ROOT"
 KEYS="DEV_IMAGE_TAG DB_IMAGE WP_PORT WOOCOMMERCE MULTISITE QUERY_MONITOR"
 STATE="${DEV_STATE:-$ROOT/.dev.state}"
 REPO=Performant-Web/performant-maintenance-mode
+# The factory conflict set (as performant-broken-link-checker's bin/dev) plus
+# WooCommerce and Elementor (SPEC §11): installed, not active, so the compat
+# spec turns each on for its own case (issue #111).
+CONFLICT_SET="classic-editor elementor wordpress-seo litespeed-cache woocommerce"
 PLUGIN=/var/www/html/wp-content/plugins/performant-maintenance-mode
 
 die() {
@@ -270,6 +274,11 @@ install_site() {
 	if [ "$WOOCOMMERCE" = on ]; then
 		wpcli plugin install woocommerce --activate "${network[@]}" >/dev/null || die "couldn't install WooCommerce (it needs downloads.wordpress.org)"
 	fi
+	local slug
+	for slug in $CONFLICT_SET; do
+		wpcli plugin is-installed "$slug" "${network[@]}" >/dev/null 2>&1 && continue
+		wpcli plugin install "$slug" "${network[@]}" >/dev/null || die "couldn't install $slug (it needs downloads.wordpress.org)"
+	done
 	if wpcli plugin is-installed action-scheduler >/dev/null 2>&1; then
 		wpcli plugin activate action-scheduler "${network[@]}" >/dev/null
 	fi
