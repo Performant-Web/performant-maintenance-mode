@@ -1,15 +1,23 @@
 import { expect, type Browser } from '@playwright/test';
 import { test as wpTest } from '@wordpress/e2e-test-utils-playwright';
-import { wpCli } from './utils/debug-log';
+import { clearDebugLog, ourLogLines, readDebugLog, wpCli } from './utils/debug-log';
 
 // Compatibility (SPEC §11, flow 7; issue #61): what a signed-out visitor gets with WooCommerce's Coming soon
-// mode, a classic and a block theme, and Elementor. Nothing is downloaded: a case whose plugin or theme
-// is not in the image skips with its reason.
+// mode, a classic and a block theme, Elementor, and the conflict set (Classic Editor, Yoast SEO, LiteSpeed Cache).
+// bin/dev installs them all; a missing one fails its case, it never skips.
 const MARKER = '<meta name="perfmaint-page"';
 const PLUGIN = 'performant-maintenance-mode';
 
-const wooOn = wpCli( 'plugin get woocommerce --field=status' ).trim() === 'active';
-const elementorStatus = wpCli( 'plugin get elementor --field=status' ).trim();
+const status = ( slug: string ): string => wpCli( `plugin get ${ slug } --field=status` ).trim();
+const wooStatus = status( 'woocommerce' );
+const wooOn = wooStatus !== '';
+const conflictSet: Array< [ string, string ] > = [
+	[ 'elementor', 'Elementor' ],
+	[ 'classic-editor', 'Classic Editor' ],
+	[ 'wordpress-seo', 'Yoast SEO' ],
+	[ 'litespeed-cache', 'LiteSpeed Cache' ],
+];
+const statuses = Object.fromEntries( conflictSet.map( ( [ slug ] ) => [ slug, status( slug ) ] ) );
 const themes = wpCli( 'theme list --field=name' ).split( '\n' ).map( ( s ) => s.trim() ).filter( Boolean );
 const classicTheme = themes.find( classic );
 
@@ -63,8 +71,9 @@ wpTest.describe( 'compat', () => {
 	}
 
 	wpTest.describe( 'WooCommerce Coming soon', () => {
-		wpTest.skip( ! wooOn, 'needs WOOCOMMERCE=on' );
 		wpTest.beforeEach( () => {
+			expect( wooOn, 'woocommerce is installed (bin/dev installs it)' ).toBe( true );
+			wpCli( 'plugin activate woocommerce' );
 			wpCli( 'option update woocommerce_store_pages_only no' );
 		} );
 
@@ -126,25 +135,26 @@ wpTest.describe( 'compat', () => {
 		}
 	} );
 
-	wpTest.describe( 'Elementor', () => {
-		wpTest.skip( elementorStatus === '', 'Elementor is not in the image' );
-
-		wpTest( 'visitors get our page, an administrator gets the site', async ( { requestUtils, browser, baseURL, page } ) => {
-			wpCli( 'plugin activate elementor' );
+	for ( const [ slug, name ] of conflictSet ) {
+		wpTest( `${ name }: visitors get our page, an administrator gets the site`, async ( { requestUtils, browser, baseURL, page } ) => {
+			expect( statuses[ slug ], `${ slug } is installed (bin/dev installs it)` ).not.toBe( '' );
+			wpCli( `plugin activate ${ slug }` );
+			clearDebugLog();
 			try {
 				await setMode( requestUtils, 'maintenance' );
 				const response = await visitor( browser, baseURL!, '/' );
 				expect( response.status() ).toBe( 503 );
+				expect( response.headers()[ 'retry-after' ] ).toBeTruthy();
 				expect( await response.text() ).toContain( MARKER );
 				const admin = await page.goto( '/' );
 				expect( admin?.status() ).toBe( 200 );
 				expect( await admin?.text() ).not.toContain( MARKER );
+				expect( ourLogLines( readDebugLog() ) ).toEqual( [] );
 			} finally {
-				if ( elementorStatus !== 'active' ) {
-					wpCli( 'plugin deactivate elementor' );
+				if ( statuses[ slug ] !== 'active' ) {
+					wpCli( `plugin deactivate ${ slug }` );
 				}
 			}
 		} );
-	} );
+	}
 } );
-
