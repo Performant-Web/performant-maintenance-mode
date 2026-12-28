@@ -7,7 +7,7 @@
 | Slug | `performant-maintenance-mode` (free on WordPress.org, checked 2026-12-17; recheck before the repo is created) |
 | Status | approved 2026-12-17 |
 | Category | site-health-performance |
-| Last updated | 2026-12-17 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-maintenance-mode.md` |
 | Prefix | `perfmaint_` (options, hooks); namespace `Performant\MaintenanceMode`; REST `performant-maintenance/v1`; CLI `wp performant-maintenance` |
@@ -102,7 +102,7 @@ Free (v0.1), and there is no Pro:
 - **F8 WP-CLI:** `on [--mode=coming-soon]`, `off`, `status` (exit 0 when live, 1 when the page is on), `check`.
 - **F9 Copy diagnostics** (CORE C8). Under it, "Ask on the support forum" links to the plugin's forum page.
 
-**Not doing in v0.1, and why:** schedules and countdowns (a page that turns itself off at the wrong time is worse than a click; from requests); email signup (stores personal data); network-wide switch on multisite (each site has its own).
+**Not doing, and why:** a live countdown (it needs a script, §10); email signup (stores personal data); a network-wide switch on multisite (each site has its own). Schedules were left out of the first scope because a page that turns itself off at the wrong time is worse than a click; they are F11 below, and the readme's changelog lists them under 0.1.0.
 
 ### v0.2 scope
 Written from the "later" lines above: the login-form row of §4 and the schedules in the "Not doing in v0.1" line. Still free; no Pro. The v0.1 text above is unchanged.
@@ -224,7 +224,7 @@ Edge cases: WordPress in a subfolder; plain permalinks; a site whose home page i
 - The token is 32 random characters, compared with `hash_equals`. Text is limited to the allowed tags and escaped on output. The path list is matched as text, never as a pattern.
 
 ## 14. Install, upgrade, deactivate, uninstall
-Activation changes nothing for visitors. Deactivation: the site is live at once; settings kept; caches cleared. Uninstall removes both options unless "keep data" is ticked.
+Activation changes nothing for visitors. Deactivation: the site is live at once; settings kept, so reactivating turns the page on again if it was on; boundary events removed; caches cleared if the page was on. Uninstall removes the settings option unless "keep data" is ticked, and always removes the last check result and the boundary events.
 
 ## 15. Open questions
 1. "The only one that shows what visitors get": install the four plugins above and look, before it goes in public copy. (The lead, before the readme.)
