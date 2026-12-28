@@ -5,6 +5,8 @@
  * a second run adds nothing.
  *
  * Run with: wp eval-file wp-content/plugins/performant-maintenance-mode/tests/fixtures/large.php
+ * Take it out again with the same command and the argument `remove`: the e2e specs share one site,
+ * and the specs that run after tests/e2e/large.spec.ts expect a site without these rows.
  *
  * @package Performant\MaintenanceMode
  */
@@ -62,6 +64,33 @@ function perfmaint_fixture_cron(): void {
 	}
 	ksort( $cron, SORT_NUMERIC );
 	_set_cron_array( $cron );
+}
+
+/** Remove the posts, their meta and links to terms, and the cron events, with a few queries: 10,000 wp_delete_post() calls take minutes. */
+function perfmaint_fixture_remove(): void {
+	global $wpdb;
+	$ids = "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s";
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->term_relationships} WHERE object_id IN ( SELECT post_id FROM ( $ids ) AS f )", PERFMAINT_FIXTURE_META ) );
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->posts} WHERE ID IN ( SELECT post_id FROM ( $ids ) AS f )", PERFMAINT_FIXTURE_META ) );
+	// phpcs:enable
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->postmeta} WHERE meta_key = %s", PERFMAINT_FIXTURE_META ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	wp_update_term_count_now( array( (int) get_option( 'default_category' ) ), 'category' );
+
+	$cron = _get_cron_array();
+	foreach ( is_array( $cron ) ? $cron : array() as $time => $hooks ) {
+		unset( $cron[ $time ][ PERFMAINT_FIXTURE_HOOK ] );
+		if ( ! $cron[ $time ] ) {
+			unset( $cron[ $time ] );
+		}
+	}
+	_set_cron_array( $cron );
+}
+
+if ( isset( $args[0] ) && 'remove' === $args[0] ) {
+	perfmaint_fixture_remove();
+	WP_CLI::success( 'Large fixture removed.' );
+	return;
 }
 
 $perfmaint_had = perfmaint_fixture_posts();

@@ -62,6 +62,9 @@ test.describe( 'accuracy', () => {
 			`"paths" => array( "${ PATHS.join( '", "' ) }" )`,
 		].join( ', ' );
 		php( `$r = \\${ NS }\\Settings::update( array( ${ settings } ) ); if ( is_wp_error( $r ) ) { echo $r->get_error_message(); }` );
+		// The private link is made the first time anything asks for it, and the screen does: make it now, so the
+		// source lines below say "set" whether or not an earlier spec had already opened the screen.
+		php( `\\${ NS }\\Bypass::token();` );
 		testsCli( 'wp performant-maintenance check; true' );
 
 		// Sources of truth, read through WP-CLI.
