@@ -54,6 +54,11 @@ wpTest.describe( 'compat', () => {
 	} );
 
 	wpTest.afterEach( async ( { requestUtils } ) => {
+		// First: a test may have deactivated us, and setMode needs our REST route.
+		wpCli( `plugin activate ${ PLUGIN } --skip-plugins --skip-themes` );
+		if ( wooOn && wooStatus !== 'active' ) {
+			wpCli( 'plugin deactivate woocommerce --skip-plugins --skip-themes' );
+		}
 		await setMode( requestUtils, mode );
 		if ( theme ) {
 			wpCli( `theme activate ${ theme }` );
@@ -62,10 +67,6 @@ wpTest.describe( 'compat', () => {
 			for ( const [ name, value ] of Object.entries( options ) ) {
 				wpCli( value === '' ? `option delete ${ name } --skip-plugins --skip-themes` : `option update ${ name } ${ value } --skip-plugins --skip-themes` );
 			}
-		}
-		wpCli( `plugin activate ${ PLUGIN } --skip-plugins --skip-themes` );
-		if ( wooOn && wooStatus !== 'active' ) {
-			wpCli( 'plugin deactivate woocommerce --skip-plugins --skip-themes' );
 		}
 	} );
 
