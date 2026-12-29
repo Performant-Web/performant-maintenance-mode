@@ -26,6 +26,13 @@ function classic( name: string ): boolean {
 	return dir !== '' && wpCli( `eval 'echo file_exists( "${ dir }/theme.json" ) || is_dir( "${ dir }/templates" ) ? "block" : "classic";'` ).trim() === 'classic';
 }
 
+// The versions this run ran with, one [compat] line each, so the PR can quote them (issues #111, #122).
+function printInventory( label: string, command: string ): void {
+	for ( const line of wpCli( command ).split( '\n' ).filter( Boolean ) ) {
+		console.log( `[compat] ${ label } ${ line }` );
+	}
+}
+
 type Answer = { status: () => number; headers: () => Record< string, string >; text: () => Promise< string > };
 
 // Read the body before the context closes, which disposes the response.
@@ -46,7 +53,9 @@ wpTest.describe( 'compat', () => {
 	const options: Record< string, string > = {};
 
 	wpTest.beforeAll( () => {
-		mode = wpCli( `eval 'echo Performant\\MaintenanceMode\\Mode::current();'` ).trim() || 'live';
+		printInventory( 'plugin', 'plugin list --fields=name,version,status --format=csv --skip-plugins --skip-themes' );
+		printInventory( 'theme', 'theme list --fields=name,version,status --format=csv' );
+		mode =wpCli( `eval 'echo Performant\\MaintenanceMode\\Mode::current();'` ).trim() || 'live';
 		theme = wpCli( 'theme list --status=active --field=name' ).trim();
 		for ( const name of [ 'woocommerce_coming_soon', 'woocommerce_store_pages_only' ] ) {
 			options[ name ] = wpCli( `option get ${ name } --skip-plugins --skip-themes` ).trim();
