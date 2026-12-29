@@ -47,7 +47,7 @@ test.describe( 'accuracy', () => {
 		}
 	} );
 
-	test( 'screen, admin bar, diagnostics and status match their sources', async ( { page, admin } ) => {
+	test( 'screen, admin bar, diagnostics and status match their sources', async ( { page, browser, admin } ) => {
 		const minute = 60_000;
 		const start = Math.floor( ( Date.now() - 60 * minute ) / minute ) * minute;
 		const end = Math.floor( ( Date.now() + 24 * 60 * minute ) / minute ) * minute;
@@ -66,6 +66,9 @@ test.describe( 'accuracy', () => {
 		// source lines below say "set" whether or not an earlier spec had already opened the screen.
 		php( `\\${ NS }\\Bypass::token();` );
 		testsCli( 'wp performant-maintenance check; true' );
+		// Make the check two hours old, so "Checked … ago" has an exact expected text. human_time_diff() says "2 hours"
+		// for anything between 1.5 and 2.5 hours, so a slow runner cannot change it.
+		php( `$l = get_option( "perfmaint_last_check" ); $l["checked_at"] = time() - 2 * HOUR_IN_SECONDS; update_option( "perfmaint_last_check", $l, false );` );
 
 		// Sources of truth, read through WP-CLI.
 		expect( php( `echo \\${ NS }\\Mode::current();` ) ).toBe( 'maintenance' );
@@ -80,13 +83,23 @@ test.describe( 'accuracy', () => {
 		await expect( page.getByLabel( 'Page on from' ) ).toHaveValue( `${ s.date }T${ s.time }` );
 		await expect( page.getByLabel( 'Page on until' ) ).toHaveValue( `${ e.date }T${ e.time }` );
 		await expect( page.locator( '#perfmaint-paths' ) ).toHaveValue( PATHS.join( '\n' ) );
-		await expect( page.locator( '#perfmaint-check .description' ) ).toHaveText( /^Checked (\d+ seconds?|1 min|2 mins) ago\.$/ );
+		await expect( page.locator( '#perfmaint-check .description' ) ).toHaveText( 'Checked 2 hours ago.' );
 		await expect( page.locator( '#perfmaint-check .perfmaint-result' ) ).toHaveClass( new RegExp( `notice-${ last.result === 'working' ? 'success' : '(warning|error)' }` ) );
 		const wooNotice = page.getByText( "WooCommerce's Coming soon mode is also on." );
 		await expect( wooNotice ).toHaveCount( woo === 'yes' ? 1 : 0 );
 
 		// The admin bar.
 		await expect( page.locator( '#wp-admin-bar-perfmaint-status' ) ).toContainText( 'Maintenance is on' );
+
+		// The visitor page, as a signed-out visitor: "Expected back" in the site's own formats and zone (SPEC F11).
+		const visitor = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+		try {
+			const visitorPage = await visitor.newPage();
+			await visitorPage.goto( new URL( '/', page.url() ).href );
+			await expect( visitorPage.locator( '.expected-back' ) ).toHaveText( `Expected back: ${ e.date } ${ e.time }` );
+		} finally {
+			await visitor.close();
+		}
 
 		// The diagnostics block is the source's lines, and its claims match the stored state.
 		// "Web server" is the one line WP-CLI cannot know (no SERVER_SOFTWARE), so it is left out of both sides.
