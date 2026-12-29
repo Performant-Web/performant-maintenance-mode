@@ -40,7 +40,7 @@ REPO=Performant-Web/performant-maintenance-mode
 # The factory conflict set (as performant-broken-link-checker's bin/dev) plus
 # WooCommerce and Elementor (SPEC §11): installed, not active, so the compat
 # spec turns each on for its own case (issue #111).
-CONFLICT_SET="classic-editor elementor wordpress-seo litespeed-cache woocommerce"
+CONFLICT_SET="classic-editor elementor wordpress-seo litespeed-cache woocommerce limit-login-attempts-reloaded"
 PLUGIN=/var/www/html/wp-content/plugins/performant-maintenance-mode
 
 die() {
