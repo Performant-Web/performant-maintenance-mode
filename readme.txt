@@ -1,4 +1,5 @@
 === Performant Maintenance Mode ===
+Contributors: performantweb
 Tags: maintenance mode, coming soon, under construction, 503, offline
 Requires at least: 6.8
 Tested up to: 7.2
