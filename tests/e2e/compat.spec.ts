@@ -55,7 +55,7 @@ wpTest.describe( 'compat', () => {
 	wpTest.beforeAll( () => {
 		printInventory( 'plugin', 'plugin list --fields=name,version,status --format=csv --skip-plugins --skip-themes' );
 		printInventory( 'theme', 'theme list --fields=name,version,status --format=csv' );
-		mode =wpCli( `eval 'echo Performant\\MaintenanceMode\\Mode::current();'` ).trim() || 'live';
+		mode = wpCli( `eval 'echo Performant\\MaintenanceMode\\Mode::current();'` ).trim() || 'live';
 		theme = wpCli( 'theme list --status=active --field=name' ).trim();
 		for ( const name of [ 'woocommerce_coming_soon', 'woocommerce_store_pages_only' ] ) {
 			options[ name ] = wpCli( `option get ${ name } --skip-plugins --skip-themes` ).trim();
@@ -136,7 +136,7 @@ wpTest.describe( 'compat', () => {
 		for ( const [ label, pick ] of cases ) {
 			wpTest( `${ label }: our page is one response with no theme assets`, async ( { requestUtils, browser, baseURL } ) => {
 				const slug = pick();
-				wpTest.skip( ! slug, 'no classic theme in the image' );
+				expect( slug, 'a classic theme is installed (bin/dev installs twentytwentyone)' ).not.toBe( '' );
 				wpCli( `theme activate ${ slug }` );
 				await setMode( requestUtils, 'maintenance' );
 				const response = await visitor( browser, baseURL!, '/' );
