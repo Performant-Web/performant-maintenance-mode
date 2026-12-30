@@ -279,6 +279,14 @@ install_site() {
 		wpcli plugin is-installed "$slug" "${network[@]}" >/dev/null 2>&1 && continue
 		wpcli plugin install "$slug" "${network[@]}" >/dev/null || die "couldn't install $slug (it needs downloads.wordpress.org)"
 	done
+	# A classic theme (no theme.json, no templates/) for the compat spec's classic case (SPEC §11, issue #133).
+	# Installed, not activated: the spec activates it for its own case.
+	if ! wpcli theme is-installed twentytwentyone >/dev/null 2>&1; then
+		wpcli theme install twentytwentyone >/dev/null || die "couldn't install twentytwentyone (it needs downloads.wordpress.org)"
+	fi
+	if [ "$MULTISITE" = on ]; then
+		wpcli theme enable twentytwentyone --network >/dev/null
+	fi
 	if wpcli plugin is-installed action-scheduler >/dev/null 2>&1; then
 		wpcli plugin activate action-scheduler "${network[@]}" >/dev/null
 	fi
