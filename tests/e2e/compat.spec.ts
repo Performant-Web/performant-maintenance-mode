@@ -136,7 +136,7 @@ wpTest.describe( 'compat', () => {
 		for ( const [ label, pick ] of cases ) {
 			wpTest( `${ label }: our page is one response with no theme assets`, async ( { requestUtils, browser, baseURL } ) => {
 				const slug = pick();
-				expect( slug, 'a classic theme is installed (bin/dev installs twentytwentyone)' ).not.toBe( '' );
+				expect( slug, `${ label } is installed (bin/dev installs twentytwentyone for the classic case)` ).not.toBe( '' );
 				wpCli( `theme activate ${ slug }` );
 				await setMode( requestUtils, 'maintenance' );
 				const response = await visitor( browser, baseURL!, '/' );
