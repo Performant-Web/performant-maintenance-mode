@@ -259,6 +259,19 @@ sed -e "s/youremptytestdbnamehere/wordpress_test/" \
 SH
 }
 
+# install_compatible SLUG [ARGS]: the newest release of a wordpress.org plugin this WordPress can run.
+# The latest one may need a newer WordPress than the image has (Yoast SEO 29 needs 7.0, the oldest-supported
+# image is 6.8), and then wp-cli says "could not be found": try the releases newest first, at most 15.
+install_compatible() {
+	local slug="$1" v
+	shift
+	wpcli plugin install "$slug" "$@" >/dev/null 2>&1 && return 0
+	for v in $(wpcli eval 'require_once ABSPATH . "wp-admin/includes/plugin-install.php"; $i = plugins_api( "plugin_information", array( "slug" => "'"$slug"'", "fields" => array( "versions" => true ) ) ); if ( is_wp_error( $i ) ) { return; } $v = array_filter( array_keys( (array) $i->versions ), static function ( $x ) { return (bool) preg_match( "/^[0-9.]+$/", $x ); } ); usort( $v, "version_compare" ); echo implode( " ", array_slice( array_reverse( $v ), 0, 15 ) );' 2>/dev/null); do
+		wpcli plugin install "$slug" --version="$v" "$@" >/dev/null 2>&1 && return 0
+	done
+	return 1
+}
+
 install_site() {
 	local u
 	u="$(url)"
@@ -277,7 +290,7 @@ install_site() {
 	local slug
 	for slug in $CONFLICT_SET; do
 		wpcli plugin is-installed "$slug" "${network[@]}" >/dev/null 2>&1 && continue
-		wpcli plugin install "$slug" "${network[@]}" >/dev/null || die "couldn't install $slug (it needs downloads.wordpress.org)"
+		install_compatible "$slug" "${network[@]}" || die "couldn't install $slug (it needs downloads.wordpress.org)"
 	done
 	# A classic theme (no theme.json, no templates/) for the compat spec's classic case (SPEC §11, issue #133).
 	# Installed, not activated: the spec activates it for its own case.

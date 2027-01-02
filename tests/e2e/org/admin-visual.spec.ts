@@ -7,6 +7,8 @@ import { OUR_SCREEN } from '../utils/main-flow';
 // blogname "Test site", no WooCommerce Coming soon notice, the five core roles only (bin/dev installs WooCommerce
 // and Yoast SEO, #121, and their roles stay in the database after they are deactivated, so "Who gets through"
 // would list them or not by what ran before). The private link and the diagnostics vary by run: masked.
+// So is WordPress's own footer version (#footer-upgrade): "Version 7.2" on a release, "Version 7.3-alpha-<build>" on
+// trunk, so the nightly's newest setup (PHP 8.5, WordPress trunk) would never match a baseline made on the most common one.
 // Right-to-left uses tests/e2e/fixtures/rtl.php; no language pack is downloaded.
 test.describe( 'Org pain suite: admin visual', () => {
 	let blogname = '';
@@ -40,7 +42,7 @@ test.describe( 'Org pain suite: admin visual', () => {
 	test( 'Settings → Maintenance Mode, left-to-right then right-to-left', async ( { page, requestUtils } ) => {
 		await requestUtils.rest( { method: 'POST', path: '/performant-maintenance/v1/mode', data: { mode: 'live' } } );
 		const screen = OUR_SCREEN ?? '/wp-admin/options-general.php?page=performant-maintenance-mode';
-		const masks = [ page.locator( '#perfmaint-link' ), page.locator( '#perfmaint-diagnostics' ) ];
+		const masks = [ page.locator( '#perfmaint-link' ), page.locator( '#perfmaint-diagnostics' ), page.locator( '#footer-upgrade' ) ];
 
 		await page.setViewportSize( { width: 1280, height: 900 } );
 		await page.goto( screen );
